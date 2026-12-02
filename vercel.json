@@ -4,8 +4,8 @@
   "buildCommand": "npm run build",
   "outputDirectory": "frontend/dist",
   "rewrites": [
-    { "source": "/api/(.*)", "destination": "/api" },
-    { "source": "/uploads/(.*)", "destination": "/api" },
+    { "source": "/api/:path*", "destination": "https://auravital-api.vercel.app/api/:path*" },
+    { "source": "/uploads/:path*", "destination": "https://auravital-api.vercel.app/uploads/:path*" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }

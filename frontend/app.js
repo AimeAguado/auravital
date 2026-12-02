@@ -9,11 +9,18 @@ import { apiUrl, mediaUrl } from './src/api-base.js';
   const dateToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Argentina/Buenos_Aires', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
   const toast = message => { const el = document.createElement('div'); el.className = 'toast'; el.textContent = message; document.body.append(el); setTimeout(() => el.remove(), 4200); };
   async function api(url, options = {}) {
-    const response = await fetch(apiUrl(url), { credentials: 'include', ...options, headers: { ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...(options.headers || {}) } });
-    if (response.status === 204) return null;
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.error || 'No se pudo completar la operación.');
-    return data;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 20000);
+    try {
+      const response = await fetch(apiUrl(url), { credentials: 'include', ...options, signal: options.signal || controller.signal, headers: { ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...(options.headers || {}) } });
+      if (response.status === 204) return null;
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || `No se pudo completar la operación (HTTP ${response.status}).`);
+      return data;
+    } catch (error) {
+      if (error.name === 'AbortError') throw new Error('La conexión tardó demasiado. Revisá tu internet e intentá nuevamente.');
+      throw error;
+    } finally { clearTimeout(timeout); }
   }
   const formData = form => Object.fromEntries(new FormData(form).entries());
   async function uploadProfessionalPhoto(professionalId, file) {
@@ -197,9 +204,16 @@ import { apiUrl, mediaUrl } from './src/api-base.js';
     $('#home-button').addEventListener('click', leavePortal);
     $('#password-button').addEventListener('click', () => { $('#password-form').reset(); $('#account-email').value = state.user.email; openModal(passwordModal); $('#account-email').focus(); });
     $('#logout-button').addEventListener('click', async () => { await api('/api/auth/logout', { method: 'POST' }); state.user = null; updateAccountButton(); leavePortal(); toast('Sesión cerrada.'); });
-    if (state.user.role === 'ADMIN') await renderAdmin();
-    else if (state.user.role === 'PROFESSIONAL') await renderProfessional();
-    else await renderPatient();
+    try {
+      if (state.user.role === 'ADMIN') await renderAdmin();
+      else if (state.user.role === 'PROFESSIONAL') await renderProfessional();
+      else await renderPatient();
+    } catch (error) {
+      const content = $('#portal-content');
+      if (!content) return;
+      content.innerHTML = `<div class="portal-panel portal-load-error" role="alert"><span class="eyebrow">Espacio privado</span><h3>No pudimos cargar tus datos</h3><p>${escapeHtml(error.message || 'Ocurrió un error al conectar con tu cuenta.')}</p><button type="button" class="button" id="portal-retry">Reintentar</button></div>`;
+      $('#portal-retry').addEventListener('click', () => renderPortal());
+    }
   }
   function appointmentsTable(items, actions = false) {
     if (!items.length) return '<p class="notice">No hay turnos para mostrar.</p>';

@@ -1591,3 +1591,37 @@ a.google-review-author-name:hover { color: #526751; text-decoration: underline; 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+@media (max-width: 580px) {
+  html { -webkit-text-size-adjust: 100%; }
+  #app-shell.portal.wrap { width: calc(100% - 24px); max-width: none; min-height: calc(100dvh - 66px); padding: 16px 0 calc(28px + env(safe-area-inset-bottom)); }
+  #app-shell .portal-head { display: grid; grid-template-columns: minmax(0,1fr); gap: 13px; width: 100%; margin-bottom: 18px; padding: 18px; border-radius: 16px; }
+  #app-shell .portal-head h2 { font-size: 28px; line-height: 1.15; }
+  #app-shell .portal-head p { font-size: 14px; overflow-wrap: anywhere; }
+  #app-shell .portal-head > div:last-child,
+  #app-shell.admin-dashboard-shell .portal-head > div:last-child { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+  #app-shell .portal-head > div:last-child .button { width: 100%; min-width: 0; min-height: 46px; padding: 9px 8px; font-size: 12px; }
+  #app-shell #logout-button { grid-column: 1/-1; }
+  #portal-content { width: 100%; min-width: 0; }
+  #portal-content .portal-nav { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+  #portal-content .portal-nav .button { min-height: 46px; padding: 10px 8px; font-size: 12px; }
+  #portal-content .portal-grid,
+  #app-shell.admin-dashboard-shell #admin-view > .portal-grid { grid-template-columns: minmax(0,1fr) !important; gap: 10px; }
+  #portal-content .portal-panel,
+  #app-shell.admin-dashboard-shell #admin-view > .portal-panel { width: 100%; min-width: 0; margin: 0 0 12px; padding: 18px; border-radius: 14px; }
+  #portal-content .portal-panel h3 { font-size: 20px; }
+  #portal-content .portal-form { grid-template-columns: minmax(0,1fr); gap: 14px; }
+  #portal-content .portal-form .field,
+  #portal-content .portal-form .field.full { grid-column: 1/-1; min-width: 0; }
+  #portal-content .portal-form .field label { font-size: 13px; }
+  #portal-content .portal-form input,
+  #portal-content .portal-form select,
+  #portal-content .portal-form textarea { width: 100%; min-width: 0; min-height: 48px; font-size: 16px; }
+  #portal-content .portal-form .button { min-height: 48px; font-size: 13px; }
+  #app-shell.admin-dashboard-shell .admin-screen-heading h2 { font-size: 32px; }
+  #app-shell.admin-dashboard-shell .admin-tabs { gap: 6px; }
+  #app-shell.admin-dashboard-shell .admin-tab { min-height: 46px; font-size: 13px; }
+  #app-shell.admin-dashboard-shell #admin-view > .portal-grid > .portal-panel { min-height: 104px; }
+  #app-shell.admin-dashboard-shell #admin-view > .portal-grid > .portal-panel h3 { font-size: 28px; }
+  #app-shell.admin-dashboard-shell #admin-view .data-table { min-width: 720px; }
+}

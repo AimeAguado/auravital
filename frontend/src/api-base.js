@@ -1,4 +1,5 @@
-const raw = (import.meta.env && import.meta.env.VITE_API_URL) || '';
+const configuredApi = (import.meta.env && import.meta.env.VITE_API_URL) || '';
+const raw = import.meta.env?.PROD ? '' : configuredApi;
 
 export const API_BASE = String(raw).replace(/\/$/, '');
 

@@ -2,7 +2,7 @@ const crypto = require('node:crypto');
 const { Controller, Get, Post, Req, Res } = require('@nestjs/common');
 const { store } = require('../../lib/store');
 const { hashPassword, verifyPassword, setSession, clearSession } = require('../../lib/auth');
-const { sendResendEmail } = require('../../lib/notifications');
+const { passwordResetEmail, sendResendEmail } = require('../../lib/notifications');
 const { EMAIL_RE } = require('../common/constants');
 const { id, cleanText, privateUser } = require('../common/serialize');
 const { audit } = require('../common/audit');
@@ -63,9 +63,8 @@ class AuthController {
       });
       const origin = req.get('origin') || `${req.protocol}://${req.get('host')}`;
       const link = `${origin}/?reset=${encodeURIComponent(token)}`;
-      const text = `Recibimos una solicitud para cambiar la contraseña de tu cuenta Aura Vital. Abrí este enlace dentro de los próximos 30 minutos: ${link}\n\nSi no solicitaste el cambio, ignorá este correo.`;
-      const html = `<div style="font-family:Arial,sans-serif;color:#2f3e34;line-height:1.6"><h2>Restablecé tu contraseña</h2><p>El enlace es válido durante 30 minutos y se puede usar una sola vez.</p><p><a href="${link}" style="display:inline-block;padding:12px 20px;background:#526c59;color:white;text-decoration:none;border-radius:8px">Crear nueva contraseña</a></p><p>Si no solicitaste el cambio, ignorá este correo.</p></div>`;
-      try { await sendResendEmail({ to: user.email, subject: 'Restablecé tu contraseña · Aura Vital', html, text }); }
+      const content = passwordResetEmail(link);
+      try { await sendResendEmail({ to: user.email, ...content, idempotencyKey: `auravital-password-reset-${tokenHash}` }); }
       catch (error) { console.error(`No se pudo enviar el correo de recuperación: ${String(error.message).slice(0, 200)}`); }
     }
     res.status(200).json({ message: 'Si existe una cuenta con ese email, enviaremos un enlace para recuperar la contraseña.' });

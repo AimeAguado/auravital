@@ -4,7 +4,7 @@ const { ACTIVE_APPOINTMENT_STATES } = require('../common/constants');
 const { id, cleanText, publicProfessional } = require('../common/serialize');
 const { audit } = require('../common/audit');
 const { getProfessionalForUser } = require('../common/access');
-const { parseDate, weekdayFor, toArgentinaInstant, timeMinutes, overlaps } = require('../common/dates');
+const { parseDate, weekdayFor, toArgentinaInstant, timeMinutes, overlaps, nowArgentinaParts } = require('../common/dates');
 const { validSchedule, validDateSchedules } = require('../common/validation');
 const { RolesGuard } = require('../guards/auth.guard');
 
@@ -58,7 +58,8 @@ class ProfessionalController {
         const start = timeMinutes(appointment.time); const end = start + Number(appointment.durationMinutes || own.durationMinutes || 30);
         if (!ranges.some(range => range.enabled !== false && timeMinutes(range.start) <= start && timeMinutes(range.end) >= end)) { const error = new Error(`La fecha ${appointment.date} tiene un turno reservado. Conservá su franja o reprogramá el turno antes de guardar.`); error.status = 409; throw error; }
       }
-      own.dateSchedules = normalized;
+      const today = nowArgentinaParts().date;
+      own.dateSchedules = normalized.filter(day => day.date >= today);
       audit(db, req.user, 'professional.date-schedule.updated', { professionalId: own.id, days: normalized.length });
       return publicProfessional(own, req.user, true);
     });

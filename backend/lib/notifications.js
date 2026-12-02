@@ -26,6 +26,13 @@ function appointmentEmail(appointment, patient, professional, reminder = false) 
   return { subject, text, html };
 }
 
+function passwordResetEmail(link) {
+  const safeLink = escapeHtml(link);
+  const text = `Recibimos una solicitud para cambiar la contraseña de tu cuenta Aura Vital. Abrí este enlace dentro de los próximos 30 minutos: ${link}\n\nSi no solicitaste el cambio, ignorá este correo.`;
+  const html = `<div style="margin:0;background:#f7f6f0;padding:32px 16px;font-family:Arial,sans-serif;color:#2f3e34"><div style="max-width:600px;margin:0 auto;background:#fff;border:1px solid #e2e3da;border-radius:16px;overflow:hidden"><div style="padding:28px 32px;background:#e9ebe2"><p style="margin:0 0 8px;color:#60735f;font-size:12px;letter-spacing:2px;text-transform:uppercase">Aura Vital · Darregueira</p><h1 style="margin:0;font-size:27px;font-weight:500">Restablecé tu contraseña</h1></div><div style="padding:28px 32px"><p>Solicitaste cambiar la contraseña de tu cuenta.</p><p style="color:#68756c;line-height:1.6">El enlace es válido durante 30 minutos y se puede usar una sola vez.</p><p><a href="${safeLink}" style="display:inline-block;padding:12px 20px;background:#526c59;color:white;text-decoration:none;border-radius:8px">Crear nueva contraseña</a></p><p style="color:#68756c;font-size:13px">Si no solicitaste el cambio, ignorá este correo.</p></div></div></div>`;
+  return { subject: 'Restablecé tu contraseña · Aura Vital', html, text };
+}
+
 async function sendResendEmail({ to, subject, html, text, idempotencyKey }, { apiKey = resendApiKey, from = resendFromEmail, fetchImpl = fetch } = {}) {
   if (!apiKey || !from) throw new Error('Resend no está configurado. Definí RESEND_API_KEY y RESEND_FROM_EMAIL.');
   const response = await fetchImpl('https://api.resend.com/emails', {
@@ -115,4 +122,4 @@ function createNotificationWorker(store, options = {}) {
   return { process, start };
 }
 
-module.exports = { appointmentEmail, sendResendEmail, createNotificationWorker };
+module.exports = { appointmentEmail, passwordResetEmail, sendResendEmail, createNotificationWorker };

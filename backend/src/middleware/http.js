@@ -1,5 +1,25 @@
 const { store } = require('../../lib/store');
 const { sessionUserId } = require('../../lib/auth');
+const { corsOrigins } = require('../../lib/config');
+
+function applyCors(req, res, next) {
+  const origin = req.get('origin');
+  const allowed = Boolean(origin) && corsOrigins.includes(origin);
+  if (allowed) {
+    res.set('Access-Control-Allow-Origin', origin);
+    res.set('Access-Control-Allow-Credentials', 'true');
+    res.set('Vary', 'Origin');
+  }
+  if (req.method === 'OPTIONS') {
+    if (allowed) {
+      res.set('Access-Control-Allow-Methods', 'GET,HEAD,PUT,PATCH,POST,DELETE');
+      res.set('Access-Control-Allow-Headers', req.get('access-control-request-headers') || 'Content-Type');
+      res.set('Access-Control-Max-Age', '86400');
+    }
+    return res.status(204).end();
+  }
+  next();
+}
 
 function securityHeaders(req, res, next) {
   res.set('X-Content-Type-Options', 'nosniff');
@@ -21,7 +41,12 @@ function parseCookies(req, _res, next) {
 function enforceSameOrigin(req, res, next) {
   if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
     const origin = req.get('origin');
-    if (origin && origin !== `${req.protocol}://${req.get('host')}`) return res.status(403).json({ error: 'Origen no permitido.' });
+    if (origin) {
+      const forwardedProto = req.get('x-forwarded-proto');
+      const protocol = forwardedProto ? forwardedProto.split(',')[0].trim() : req.protocol;
+      const host = req.get('x-forwarded-host') || req.get('host');
+      if (origin !== `${protocol}://${host}` && !corsOrigins.includes(origin)) return res.status(403).json({ error: 'Origen no permitido.' });
+    }
   }
   next();
 }
@@ -42,4 +67,4 @@ function apiErrorHandler(error, _req, res, _next) {
   res.status(status).json({ error: status >= 500 ? 'Ocurrió un error interno. Intentá nuevamente.' : String(error?.message ?? '') });
 }
 
-module.exports = { securityHeaders, parseCookies, enforceSameOrigin, loadUser, apiErrorHandler };
+module.exports = { applyCors, securityHeaders, parseCookies, enforceSameOrigin, loadUser, apiErrorHandler };

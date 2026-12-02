@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { apiUrl, mediaUrl } from './api-base.js';
 
 const WHATSAPP = 'https://wa.me/5492923573116?text=Hola%2C%20necesito%20ayuda%20para%20reservar%20un%20turno%20en%20Aura%20Vital.';
 const specialtyOptions = [
@@ -86,8 +87,8 @@ function BookingWizard({ initialDetail = {} }) {
   }, [liveOnly]);
 
   useEffect(() => {
-    fetch('/api/professionals').then(response => response.json()).then(data => setProfessionals(data.professionals || [])).catch(() => setProfessionalsError('No pudimos conectar con las agendas. Los turnos BlipDoc siguen disponibles; para las agendas Aura Vital, escribinos por WhatsApp.'));
-    fetch('/api/auth/me', { credentials: 'same-origin' }).then(response => response.json()).then(data => { if (data.user) setPatient(data.user); }).catch(() => {});
+    fetch(apiUrl('/api/professionals')).then(response => response.json()).then(data => setProfessionals(data.professionals || [])).catch(() => setProfessionalsError('No pudimos conectar con las agendas. Los turnos BlipDoc siguen disponibles; para las agendas Aura Vital, escribinos por WhatsApp.'));
+    fetch(apiUrl('/api/auth/me'), { credentials: 'include' }).then(response => response.json()).then(data => { if (data.user) setPatient(data.user); }).catch(() => {});
     const onOpen = event => {
       const detail = event.detail || {};
       setOpen(true);
@@ -116,7 +117,7 @@ function BookingWizard({ initialDetail = {} }) {
     const onAuthenticated = event => {
       setPatient(event.detail);
       setPatientMode('existing');
-      setStep(selectedProfessional?.mode === 'BLIPDOC' ? 5 : 6);
+      setStep(6);
     };
     const onUserUpdated = event => setPatient(event.detail);
     document.addEventListener('auravital:open-booking', onOpen);
@@ -168,7 +169,7 @@ function BookingWizard({ initialDetail = {} }) {
     const to = end.toISOString().slice(0, 10);
     Promise.all(matchingPeople.filter(person => person.mode === 'AURA_VITAL' && person.live?.id).map(async person => {
       try {
-        const response = await fetch(`/api/professionals/${encodeURIComponent(person.live.id)}/availability?from=${from}&to=${to}`, { credentials: 'same-origin' });
+        const response = await fetch(apiUrl(`/api/professionals/${encodeURIComponent(person.live.id)}/availability?from=${from}&to=${to}`), { credentials: 'include' });
         const data = await response.json();
         const firstSlot = response.ok ? (data.slots || []).sort((a, b) => `${a.date}T${a.time}`.localeCompare(`${b.date}T${b.time}`))[0] : null;
         return firstSlot ? [person.key, firstSlot] : null;
@@ -186,13 +187,17 @@ function BookingWizard({ initialDetail = {} }) {
     let active = true;
     setLoadingSlots(true); setStepError(''); setSlots([]);
     const treatmentQuery = new URLSearchParams({ from, to, treatmentId: selectedTreatment.id });
-    fetch(`/api/professionals/${encodeURIComponent(selectedProfessional.live.id)}/availability?${treatmentQuery}`, { credentials: 'same-origin' })
+    fetch(apiUrl(`/api/professionals/${encodeURIComponent(selectedProfessional.live.id)}/availability?${treatmentQuery}`), { credentials: 'include' })
       .then(async response => { const data = await response.json(); if (!response.ok) throw new Error(data.error || 'No pudimos consultar los horarios.'); return data; })
       .then(data => { if (active) setSlots(data.slots || []); })
       .catch(error => { if (active) setStepError(error.message); })
       .finally(() => { if (active) setLoadingSlots(false); });
     return () => { active = false; };
   }, [open, step, selectedProfessional, selectedProfessionalIsExternal, selectedTreatment, month]);
+
+  useEffect(() => {
+    if (open && step === 5 && patient) setStep(6);
+  }, [open, step, patient]);
 
   if (!open) return null;
 
@@ -213,7 +218,7 @@ function BookingWizard({ initialDetail = {} }) {
     event.preventDefault(); setStepError(''); setSavingPatient(true);
     const form = patientForm;
     try {
-      const response = await fetch('/api/auth/register', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(form) });
+      const response = await fetch(apiUrl('/api/auth/register'), { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(form) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'No pudimos crear tu cuenta. Revisá los datos e intentá nuevamente.');
       const registeredPatient = { ...data.user, ...form };
@@ -234,7 +239,7 @@ function BookingWizard({ initialDetail = {} }) {
     if (!patient || !selectedProfessional?.live?.id || !selectedDate || !selectedTime) return;
     setSubmitting(true); setStepError('');
     try {
-      const response = await fetch('/api/appointments', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ professionalId: selectedProfessional.live.id, treatmentId: selectedTreatment?.id, date: selectedDate, time: selectedTime }) });
+      const response = await fetch(apiUrl('/api/appointments'), { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ professionalId: selectedProfessional.live.id, treatmentId: selectedTreatment?.id, date: selectedDate, time: selectedTime }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Ese horario ya no está disponible. Elegí otro horario.');
       setAppointment(data.appointment); changeStep(6);
@@ -297,8 +302,8 @@ function BookingWizard({ initialDetail = {} }) {
           const hasLiveSchedule = Boolean(person.live?.id) && person.live?.turnerMode !== 'BLIPDOC';
           const selected = selectedProfessional?.key === person.key;
           return <button type="button" key={person.key} className={`booking-professional-card${selected ? ' selected' : ''}`} aria-pressed={selected} onClick={() => setSelectedProfessional(person)}>
-            {person.live?.photo || person.photo
-              ? <img src={person.live?.photo || person.photo} alt="" />
+            {(person.live?.photo || person.photo)
+              ? <img src={mediaUrl(person.live?.photo || person.photo)} alt="" />
               : <span className="booking-professional-avatar" aria-hidden="true">{initials(person.name)}</span>}
             <span className="booking-professional-info"><strong>{person.name}</strong><small>{person.specialty}</small><small>{isExternal ? 'Reserva externa por BlipDoc' : hasLiveSchedule ? 'Agenda Aura Vital disponible' : 'Agenda en preparación'}</small>{nextAvailable[person.key] && <small>Próximo turno: {dateLabel(nextAvailable[person.key].date)} · {nextAvailable[person.key].time}</small>}{selected && <span className="booking-selected-label">✓ Seleccionado</span>}</span>
             <span className="booking-selection" aria-hidden="true">{selected ? '✓' : '›'}</span>

@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { appointmentEmail, sendResendEmail, createNotificationWorker } = require('../backend/lib/notifications');
+const { appointmentEmail, passwordResetEmail, sendResendEmail, createNotificationWorker } = require('../backend/lib/notifications');
 
 test('arma correo de confirmación escapando datos reales del turno', () => {
   const email = appointmentEmail(
@@ -13,6 +13,14 @@ test('arma correo de confirmación escapando datos reales del turno', () => {
   assert.match(email.html, /Ana &amp; Juan/);
   assert.match(email.html, /&lt;Consulta&gt;/);
   assert.match(email.html, /&lt;Lugo&gt;/);
+});
+
+test('arma el correo de recuperación con enlace seguro escapado y vencimiento', () => {
+  const email = passwordResetEmail('https://auravital.example/reset?token=a&b');
+  assert.match(email.subject, /Restablecé tu contraseña/);
+  assert.match(email.text, /30 minutos/);
+  assert.match(email.html, /token=a&amp;b/);
+  assert.match(email.html, /Crear nueva contraseña/);
 });
 
 test('envía correo por la API de Resend con clave de idempotencia', async () => {

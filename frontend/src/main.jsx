@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../app.js';
+import { mediaUrl } from './api-base.js';
 import './aura.css';
 
 const team = [
@@ -125,7 +126,7 @@ function ProfessionalList() {
       const isBlipdoc = person.mode === 'BLIPDOC';
       return (
         <article className="professional-card" id={`profesional-${person.key}`} key={person.key}>
-          <img className="professional-presentation" src={professional?.photo || person.image} alt={`Presentación profesional de ${person.name}`} loading="lazy" />
+          <img className="professional-presentation" src={mediaUrl(professional?.photo || person.image)} alt={`Presentación profesional de ${person.name}`} loading="lazy" />
           <div className="professional-card-content">
             <span className={`professional-badge${isBlipdoc ? ' external' : ''}`}>{isBlipdoc ? 'Turnos online · BlipDoc' : 'Reserva en Aura Vital'}</span>
             <h3>{person.name}</h3>
@@ -151,7 +152,7 @@ function ProfessionalList() {
       return (
         <article className="professional-card" id={`profesional-${professional.id}`} key={professional.id}>
           {professional.photo
-            ? <img className="professional-presentation" src={professional.photo} alt={`Presentación profesional de ${professional.name}`} loading="lazy" />
+            ? <img className="professional-presentation" src={mediaUrl(professional.photo)} alt={`Presentación profesional de ${professional.name}`} loading="lazy" />
             : <div className="professional-presentation professional-avatar-fallback" aria-hidden="true">{initials(professional.name)}</div>}
           <div className="professional-card-content">
             <span className={`professional-badge${isBlipdoc ? ' external' : ''}`}>{isBlipdoc ? 'Turnos online · BlipDoc' : 'Reserva en Aura Vital'}</span>

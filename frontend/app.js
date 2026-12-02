@@ -1,3 +1,5 @@
+import { apiUrl, mediaUrl } from './src/api-base.js';
+
 (() => {
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -7,7 +9,7 @@
   const dateToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Argentina/Buenos_Aires', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
   const toast = message => { const el = document.createElement('div'); el.className = 'toast'; el.textContent = message; document.body.append(el); setTimeout(() => el.remove(), 4200); };
   async function api(url, options = {}) {
-    const response = await fetch(url, { credentials: 'same-origin', ...options, headers: { ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...(options.headers || {}) } });
+    const response = await fetch(apiUrl(url), { credentials: 'include', ...options, headers: { ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...(options.headers || {}) } });
     if (response.status === 204) return null;
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || 'No se pudo completar la operación.');
@@ -15,7 +17,7 @@
   }
   const formData = form => Object.fromEntries(new FormData(form).entries());
   async function uploadProfessionalPhoto(professionalId, file) {
-    const response = await fetch(`/api/admin/professionals/${encodeURIComponent(professionalId)}/photo`, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': file.type }, body: file });
+    const response = await fetch(apiUrl(`/api/admin/professionals/${encodeURIComponent(professionalId)}/photo`), { method: 'POST', credentials: 'include', headers: { 'Content-Type': file.type }, body: file });
     const result = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(result.error || 'No se pudo cargar la foto.');
     return result;
@@ -111,6 +113,15 @@
   document.addEventListener('auravital:booking-user-updated', event => { state.user = event.detail; updateAccountButton(); });
   function setAuthTab(tab) {
     state.tab = tab;
+    const panel = $('#auth-modal .modal-panel');
+    if (!panel.querySelector('.auth-brand-mark')) {
+      const brand = document.createElement('div');
+      brand.className = 'auth-brand-mark';
+      brand.setAttribute('aria-hidden', 'true');
+      brand.textContent = '✳';
+      panel.insertBefore(brand, panel.querySelector('.eyebrow'));
+      panel.querySelector('.eyebrow').textContent = 'Espacio privado · Aura Vital';
+    }
     $$('#auth-modal [data-auth-tab]').forEach(button => button.classList.toggle('active', button.dataset.authTab === tab));
     const titles = { login: 'Ingresá a tu cuenta.', register: 'Creá tu cuenta.', forgot: 'Recuperar contraseña.', reset: 'Crear nueva contraseña.' };
     $('#auth-modal .auth-tabs').hidden = tab === 'forgot' || tab === 'reset';
@@ -175,7 +186,7 @@
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
   function leavePortal() {
-    document.body.classList.remove('app-mode'); appShell.hidden = true;
+    document.body.classList.remove('app-mode'); appShell.classList.remove('admin-dashboard-shell'); appShell.hidden = true;
     $$('main > section').forEach(section => { if (section !== appShell) section.hidden = false; });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
@@ -241,13 +252,11 @@
     let treatmentDraft = Array.isArray(professional.treatments)
       ? professional.treatments.map(item => ({ ...item }))
       : [{ id: '', name: professional.specialty, durationMinutes: professional.durationMinutes || 30, price: professional.price || 0, active: true }];
-    const days = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
     const isInternal = professional.turnerMode === 'AURA_VITAL';
     let calendarMonth = new Date(); calendarMonth.setDate(1);
     let selectedAgendaDate = dateToday();
-    $('#portal-content').innerHTML = `<div class="professional-dashboard"><nav class="professional-side-nav" aria-label="Gestión profesional"><span class="eyebrow">Mi espacio</span><strong>${escapeHtml(professional.name)}</strong><button type="button" data-prof-tab="agenda">Agenda y horarios</button><button type="button" data-prof-tab="blocks">Bloqueos</button><button type="button" data-prof-tab="values">Tratamientos y valores</button><button type="button" data-prof-tab="appointments">Turnos reservados</button><div class="professional-side-foot">${escapeHtml(professional.specialty)}<button type="button" id="professional-logout-shortcut">Cerrar sesión</button></div></nav><section class="professional-workspace"><div class="professional-workspace-heading"><span class="eyebrow">Panel profesional · Aura Vital</span><h2>${escapeHtml(professional.specialty)}</h2><p>Administrá tu agenda, tus servicios y los valores de atención.</p></div><div id="professional-pane"></div></section></div>`;
+    $('#portal-content').innerHTML = `<div class="professional-dashboard"><nav class="professional-side-nav" aria-label="Gestión profesional"><span class="eyebrow">Mi espacio</span><strong>${escapeHtml(professional.name)}</strong><button type="button" data-prof-tab="agenda">Agenda</button><button type="button" data-prof-tab="blocks">Bloqueos</button><button type="button" data-prof-tab="values">Tratamientos y valores</button><button type="button" data-prof-tab="appointments">Turnos reservados</button><div class="professional-side-foot">${escapeHtml(professional.specialty)}<button type="button" id="professional-logout-shortcut">Cerrar sesión</button></div></nav><section class="professional-workspace"><div class="professional-workspace-heading"><span class="eyebrow">Panel profesional · Aura Vital</span><h2>${escapeHtml(professional.specialty)}</h2><p>Administrá tu agenda, tus servicios y los valores de atención.</p></div><div id="professional-pane"></div></section></div>`;
     const pane = $('#professional-pane');
-    const enabledSchedule = () => (professional.schedule || []).filter(item => item.enabled !== false);
     const calendarDate = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
     const renderDateCalendar = () => {
       const first = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), 1);
@@ -262,29 +271,15 @@
       }).join('');
       const monthName = new Intl.DateTimeFormat('es-AR', { month: 'long', year: 'numeric' }).format(calendarMonth);
       const selected = (professional.dateSchedules || []).find(item => item.date === selectedAgendaDate);
-      const weekly = (professional.schedule || []).filter(item => Number(item.weekday) === new Date(`${selectedAgendaDate}T12:00:00Z`).getUTCDay() && item.enabled !== false);
-      const selectedRanges = selected?.intervals || [];
-      const currentRanges = selected ? selectedRanges : weekly;
-      const rangesHtml = currentRanges.map((item, index) => `<div class="professional-date-range${item.enabled === false ? ' disabled' : ''}"><span>${escapeHtml(item.start)} – ${escapeHtml(item.end)}${!selected ? ' · semanal' : ''}</span>${selected ? `<button type="button" data-date-range-toggle="${index}" aria-label="${item.enabled === false ? 'Habilitar' : 'Inhabilitar'} franja">${item.enabled === false ? 'Habilitar' : '×'}</button>` : ''}</div>`).join('') || `<p class="professional-date-empty">${selected ? 'No hay horarios específicos cargados para esta fecha.' : 'No hay horario semanal para este día.'}</p>`;
-      return `<div class="portal-panel professional-date-calendar-panel"><div class="professional-panel-heading"><div><h3>Días para turnos pactados</h3><p>Elegí una fecha del calendario y agregá las franjas disponibles para ese día.</p></div><span class="professional-live-badge">Fechas puntuales</span></div><div class="professional-date-calendar-layout"><div class="professional-month-calendar"><div class="professional-month-heading"><button type="button" data-calendar-month="-1" aria-label="Mes anterior">‹</button><strong>${escapeHtml(monthName)}</strong><button type="button" data-calendar-month="1" aria-label="Mes siguiente">›</button></div><div class="professional-month-grid">${['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'].map(label => `<span class="professional-calendar-weekday">${label}</span>`).join('')}${blanks}${dateButtons}</div><div class="professional-calendar-legend"><span><i class="configured"></i>Con horarios puntuales</span><span><i></i>Sin configurar</span></div></div><div class="professional-date-editor"><span class="eyebrow">Disponibilidad puntual</span><h4>${escapeHtml(fmtDate(selectedAgendaDate))}</h4><div class="professional-date-ranges">${rangesHtml}</div>${selected ? '<button type="button" class="professional-reset-date" data-reset-date-schedule>Restablecer horario semanal</button>' : `<p class="professional-date-hint">${weekly.length ? 'Este día usa el horario semanal. Al agregar franjas, esta fecha tendrá su propia disponibilidad.' : 'Agregá una o más franjas para habilitar reservas en esta fecha.'}</p>`}<form id="professional-date-hours-form" class="portal-form professional-date-hours-form"><div class="field"><label>Desde</label><input name="start" type="time" value="09:00" required></div><div class="field"><label>Hasta</label><input name="end" type="time" value="13:00" required></div><button class="button">+ Agregar horario</button></form></div></div></div>`;
+      const rangesHtml = (selected?.intervals || []).map((item, index) => `<div class="professional-date-range${item.enabled === false ? ' disabled' : ''}"><span>${escapeHtml(item.start)} – ${escapeHtml(item.end)}</span><button type="button" data-date-range-toggle="${index}" aria-label="${item.enabled === false ? 'Habilitar' : 'Inhabilitar'} franja">${item.enabled === false ? 'Habilitar' : '×'}</button></div>`).join('') || '<p class="professional-date-empty">No hay horarios configurados para esta fecha.</p>';
+      return `<div class="portal-panel professional-date-calendar-panel"><div class="professional-panel-heading"><div><h3>Días para turnos</h3><p>Elegí una fecha y agregá los horarios disponibles para ese día.</p></div><span class="professional-live-badge">Fechas puntuales</span></div><div class="professional-date-calendar-layout"><div class="professional-month-calendar"><div class="professional-month-heading"><button type="button" data-calendar-month="-1" aria-label="Mes anterior">‹</button><strong>${escapeHtml(monthName)}</strong><button type="button" data-calendar-month="1" aria-label="Mes siguiente">›</button></div><div class="professional-month-grid">${['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'].map(label => `<span class="professional-calendar-weekday">${label}</span>`).join('')}${blanks}${dateButtons}</div><div class="professional-calendar-legend"><span><i class="configured"></i>Con horarios</span><span><i></i>Sin configurar</span></div></div><div class="professional-date-editor"><h4>${escapeHtml(fmtDate(selectedAgendaDate))}</h4><div class="professional-date-ranges">${rangesHtml}</div><form id="professional-date-hours-form" class="portal-form professional-date-hours-form"><div class="field"><label>Desde</label><input name="start" type="time" value="09:00" required></div><div class="field"><label>Hasta</label><input name="end" type="time" value="13:00" required></div><button class="button">+ Agregar horario</button></form></div></div></div>`;
     };
     const showAgenda = () => {
       if (!isInternal) {
         pane.innerHTML = `<div class="portal-panel professional-external-note"><span class="eyebrow">Agenda externa</span><h3>Tu agenda se administra en BlipDoc</h3><p>Los horarios y reservas de esta especialidad se gestionan desde tu agenda externa. Los tratamientos y valores que configures en este panel se guardan en Aura Vital.</p>${professional.blipdocUrl ? `<a class="button" href="${escapeHtml(professional.blipdocUrl)}" target="_blank" rel="noopener noreferrer">Abrir BlipDoc ↗</a>` : ''}</div>`;
         return;
       }
-      const rows = days.map((day, weekday) => {
-        const entries = (professional.schedule || []).map((entry, index) => ({ ...entry, index })).filter(entry => Number(entry.weekday) === weekday);
-        const active = entries.some(entry => entry.enabled !== false);
-        return `<div class="professional-schedule-day${active ? '' : ' disabled'}"><div class="professional-day-label"><span class="professional-toggle${active ? ' on' : ''}" aria-hidden="true"></span><strong>${day}</strong></div><div class="professional-day-slots">${entries.length ? entries.map(entry => `<span class="professional-time-chip${entry.enabled === false ? ' disabled' : ''}">${escapeHtml(entry.start)} – ${escapeHtml(entry.end)}<button type="button" data-schedule-remove="${entry.index}" aria-label="Quitar horario">×</button></span>`).join('') : '<span class="professional-no-time">Sin horario</span>'}</div>${entries.length ? `<button class="professional-day-switch" type="button" data-schedule-toggle="${weekday}">${active ? 'Inhabilitar día' : 'Habilitar día'}</button>` : ''}</div>`;
-      }).join('');
-      pane.innerHTML = `${renderDateCalendar()}<div class="professional-content-grid"><div class="portal-panel professional-schedule-panel"><div class="professional-panel-heading"><div><h3>Horarios habituales</h3><p>Franjas semanales disponibles como base para tus turnos regulares.</p></div><span class="professional-live-badge">Agenda Aura Vital</span></div><div class="professional-schedule-list">${rows}</div><form id="professional-schedule-form" class="portal-form professional-add-hours"><div class="field"><label>Día</label><select name="weekday">${days.map((day, index) => `<option value="${index}">${day}</option>`).join('')}</select></div><div class="field"><label>Desde</label><input name="start" type="time" value="09:00" required></div><div class="field"><label>Hasta</label><input name="end" type="time" value="17:00" required></div><button class="button">Agregar horario</button></form><p class="professional-duration-note">Duración del turno: <strong>${professional.durationMinutes} min</strong> · Editala en Tratamientos y valores.</p></div><div class="portal-panel professional-schedule-help"><span class="eyebrow">Disponibilidad</span><h3>${enabledSchedule().length} franjas activas</h3><p>Los horarios semanales se aplican salvo en las fechas que configures en el calendario. Las reservas existentes se mantienen.</p><button type="button" class="button secondary" data-prof-tab="blocks">Administrar bloqueos</button></div></div>`;
-      $('#professional-schedule-form').addEventListener('submit', async event => {
-        event.preventDefault();
-        const schedule = [...(professional.schedule || []), formData(event.currentTarget)];
-        try { const result = await api('/api/professional/me/schedule', { method: 'PATCH', body: JSON.stringify({ schedule }) }); professional = result.professional; showAgenda(); toast('Horario agregado.'); }
-        catch (error) { toast(error.message); }
-      });
+      pane.innerHTML = renderDateCalendar();
       $('#professional-date-hours-form').addEventListener('submit', async event => {
         event.preventDefault();
         const next = [...(professional.dateSchedules || [])];
@@ -340,9 +335,6 @@
       const dateButton = event.target.closest('[data-calendar-date]');
       const monthButton = event.target.closest('[data-calendar-month]');
       const rangeToggle = event.target.closest('[data-date-range-toggle]');
-      const resetDate = event.target.closest('[data-reset-date-schedule]');
-      const toggle = event.target.closest('[data-schedule-toggle]');
-      const remove = event.target.closest('[data-schedule-remove]');
       const unblock = event.target.closest('[data-unblock]');
       try {
         if (dateButton) { selectedAgendaDate = dateButton.dataset.calendarDate; showAgenda(); }
@@ -354,15 +346,6 @@
         } else if (rangeToggle) {
           const dateSchedules = [...(professional.dateSchedules || [])].map(day => day.date === selectedAgendaDate ? { ...day, intervals: day.intervals.map((interval, index) => index === Number(rangeToggle.dataset.dateRangeToggle) ? { ...interval, enabled: interval.enabled === false } : interval) } : day);
           const result = await api('/api/professional/me/date-schedule', { method: 'PATCH', body: JSON.stringify({ dateSchedules }) }); professional = result.professional; showAgenda(); toast('Disponibilidad puntual actualizada.');
-        } else if (resetDate) {
-          const dateSchedules = (professional.dateSchedules || []).filter(day => day.date !== selectedAgendaDate);
-          const result = await api('/api/professional/me/date-schedule', { method: 'PATCH', body: JSON.stringify({ dateSchedules }) }); professional = result.professional; showAgenda(); toast('Se restauró el horario semanal para esa fecha.');
-        } else if (toggle) {
-          const weekday = Number(toggle.dataset.scheduleToggle); const schedule = (professional.schedule || []).map(item => Number(item.weekday) === weekday ? { ...item, enabled: item.enabled === false } : item);
-          const result = await api('/api/professional/me/schedule', { method: 'PATCH', body: JSON.stringify({ schedule }) }); professional = result.professional; showAgenda(); toast('Disponibilidad actualizada.');
-        } else if (remove) {
-          const schedule = (professional.schedule || []).filter((_, index) => index !== Number(remove.dataset.scheduleRemove));
-          const result = await api('/api/professional/me/schedule', { method: 'PATCH', body: JSON.stringify({ schedule }) }); professional = result.professional; showAgenda(); toast('Franja eliminada.');
         } else if (unblock) { await api(`/api/professional/me/blocks/${unblock.dataset.unblock}`, { method: 'DELETE' }); toast('Bloqueo eliminado.'); showBlocks(); }
       } catch (error) { toast(error.message); }
     });
@@ -371,13 +354,16 @@
 
   async function renderAdmin() {
     const [professionalsData, appointmentsData] = await Promise.all([api('/api/admin/professionals'), api('/api/appointments')]); let stats = await api('/api/admin/stats');
-    $('#portal-content').innerHTML = `<div class="portal-nav"><button class="button small" data-admin-tab="overview">Resumen</button><button class="button secondary small" data-admin-tab="professionals">Profesionales</button><button class="button secondary small" data-admin-tab="appointments">Turnos</button><button class="button secondary small" data-admin-tab="settings">Reglas</button></div><div id="admin-view"></div>`;
+    appShell.classList.add('admin-dashboard-shell');
+    $('#portal-content').innerHTML = `<div class="admin-dashboard"><header class="admin-screen-heading"><div><span class="eyebrow">GESTIÓN · AURA VITAL</span><h2>Panel de administración</h2><p>Turnos, profesionales y configuración del consultorio.</p></div><time>${new Intl.DateTimeFormat('es-AR', { dateStyle: 'full' }).format(new Date())}</time></header><nav class="portal-nav admin-tabs" aria-label="Secciones de administración"><button type="button" class="admin-tab is-active" data-admin-tab="overview" aria-current="page">Resumen</button><button type="button" class="admin-tab" data-admin-tab="professionals">Profesionales</button><button type="button" class="admin-tab" data-admin-tab="appointments">Turnos</button><button type="button" class="admin-tab" data-admin-tab="settings">Reglas</button></nav><div id="admin-view"></div></div>`;
     const view = $('#admin-view');
-    const showOverview = () => { view.innerHTML = `<div class="portal-grid"><div class="portal-panel"><span class="eyebrow">Turnos totales</span><h3>${stats.total}</h3></div><div class="portal-panel"><span class="eyebrow">Realizados</span><h3>${stats.completed}</h3></div><div class="portal-panel"><span class="eyebrow">Pendientes</span><h3>${stats.pending}</h3></div><div class="portal-panel"><span class="eyebrow">Cancelados</span><h3>${stats.cancelled}</h3></div><div class="portal-panel"><span class="eyebrow">Facturación interna</span><h3>$ ${Number(stats.revenue).toLocaleString('es-AR')}</h3></div><div class="portal-panel"><span class="eyebrow">BlipDoc externo</span><h3>${stats.externalAppointments}</h3><p>Sin integración de reservas/facturación externas.</p></div></div><div class="portal-panel"><h3>Estadísticas por profesional</h3><div class="table-wrap"><table class="data-table"><thead><tr><th>Profesional</th><th>Turnero</th><th>Total</th><th>Realizados</th><th>Cancelados</th><th>Pendientes</th><th>Facturación</th></tr></thead><tbody>${stats.byProfessional.map(item => `<tr><td>${escapeHtml(item.name)}</td><td>${escapeHtml(item.turnerMode)}</td><td>${item.total}</td><td>${item.completed}</td><td>${item.cancelled}</td><td>${item.pending}</td><td>$ ${Number(item.revenue).toLocaleString('es-AR')}</td></tr>`).join('')}</tbody></table></div></div><div class="portal-panel"><h3>Facturación mensual</h3>${stats.byPeriod.map(item => `<p>${escapeHtml(item.period)} · ${item.appointments} turnos · $ ${Number(item.revenue).toLocaleString('es-AR')}</p>`).join('') || '<p class="notice">Sin actividad para el período.</p>'}</div>`; };
+    const showOverview = () => {
+      view.innerHTML = `<div class="portal-grid"><div class="portal-panel"><span class="eyebrow">Turnos totales</span><h3>${stats.total}</h3></div><div class="portal-panel"><span class="eyebrow">Realizados</span><h3>${stats.completed}</h3></div><div class="portal-panel"><span class="eyebrow">Pendientes</span><h3>${stats.pending}</h3></div><div class="portal-panel"><span class="eyebrow">Cancelados</span><h3>${stats.cancelled}</h3></div><div class="portal-panel"><span class="eyebrow">Facturación realizada</span><h3>$ ${Number(stats.revenue).toLocaleString('es-AR')}</h3></div><div class="portal-panel"><span class="eyebrow">Valor en agenda</span><h3>$ ${Number(stats.scheduledValue).toLocaleString('es-AR')}</h3><p>Turnos confirmados y pendientes</p></div><div class="portal-panel"><span class="eyebrow">BlipDoc externo</span><h3>${stats.externalAppointments}</h3><p>Sin integración de facturación externa.</p></div></div><div class="portal-panel"><h3>Estadísticas por profesional</h3><div class="table-wrap"><table class="data-table"><thead><tr><th>Profesional</th><th>Turnero</th><th>Total</th><th>Realizados</th><th>Cancelados</th><th>Pendientes</th><th>Facturación realizada</th><th>Valor en agenda</th></tr></thead><tbody>${stats.byProfessional.map(item => `<tr><td>${escapeHtml(item.name)}</td><td>${escapeHtml(item.turnerMode)}</td><td>${item.total}</td><td>${item.completed}</td><td>${item.cancelled}</td><td>${item.pending}</td><td>$ ${Number(item.revenue).toLocaleString('es-AR')}</td><td>$ ${Number(item.scheduledValue).toLocaleString('es-AR')}</td></tr>`).join('')}</tbody></table></div></div><div class="portal-panel"><h3>Facturación mensual</h3>${stats.byPeriod.map(item => `<p>${escapeHtml(item.period)} · ${item.appointments} turnos · Realizada: $ ${Number(item.revenue).toLocaleString('es-AR')} · En agenda: $ ${Number(item.scheduledValue).toLocaleString('es-AR')}</p>`).join('') || '<p class="notice">Sin actividad para el período.</p>'}</div>`;
+    };
     const showProfessionals = () => {
       view.innerHTML = `<div class="portal-panel"><h3>Dar de alta profesional</h3><form id="new-professional" class="portal-form"><div class="field"><label>Nombre y apellido</label><input name="name" required></div><div class="field"><label>Especialidad</label><input name="specialty" required></div><div class="field"><label>Email de acceso</label><input name="email" type="email" required></div><div class="field"><label>Contraseña inicial (mínimo 10)</label><input name="password" type="password" minlength="10" required></div><div class="field"><label>Precio</label><input name="price" type="number" min="0" step="0.01" required></div><div class="field"><label>Duración (minutos)</label><input name="durationMinutes" type="number" min="10" max="240" step="5" value="30" required></div><div class="field"><label>Modalidad</label><select name="turnerMode"><option value="AURA_VITAL">Turnero Aura Vital</option><option value="BLIPDOC">BlipDoc</option></select></div><div class="field"><label>Enlace BlipDoc (HTTPS)</label><input name="blipdocUrl" type="url" placeholder="https://..."></div><div class="field full"><label>Descripción</label><textarea name="description" rows="3"></textarea></div><div class="field full"><label>Foto (JPG, PNG o WebP · máx. 6 MB)</label><input name="photoFile" type="file" accept="image/jpeg,image/png,image/webp"></div><button class="button full">Crear profesional</button></form></div><div class="portal-panel"><h3>Equipo profesional</h3>${professionalsData.professionals.map(item => `<article class="profile-card"><strong>${escapeHtml(item.name)}</strong> · ${escapeHtml(item.specialty)} · ${item.active ? 'Activo' : 'Inactivo'} · ${escapeHtml(item.turnerMode)}<form class="professional-edit portal-form" data-professional="${escapeHtml(item.id)}"><div class="field"><label>Modalidad</label><select name="turnerMode"><option value="AURA_VITAL" ${item.turnerMode === 'AURA_VITAL' ? 'selected' : ''}>Aura Vital</option><option value="BLIPDOC" ${item.turnerMode === 'BLIPDOC' ? 'selected' : ''}>BlipDoc</option></select></div><div class="field"><label>Enlace externo</label><input name="blipdocUrl" type="url" value="${escapeHtml(item.blipdocUrl || '')}"></div><div class="field"><label>Precio</label><input name="price" type="number" min="0" step="0.01" value="${Number(item.price)}"></div><div class="field"><label>Duración</label><input name="durationMinutes" type="number" min="10" max="240" value="${Number(item.durationMinutes)}"></div><div class="field"><label>Estado</label><select name="active"><option value="true" ${item.active ? 'selected' : ''}>Activo</option><option value="false" ${!item.active ? 'selected' : ''}>Inactivo</option></select></div><button class="button small">Guardar</button></form></article>`).join('') || '<p class="notice">Todavía no hay profesionales dados de alta.</p>'}</div>`;
       $('#new-professional').querySelectorAll('[name="price"], [name="durationMinutes"]').forEach(input => input.closest('.field')?.remove());
-      professionalsData.professionals.forEach(item => { const form = $(`.professional-edit[data-professional="${item.id}"]`); if (!form) return; form.insertAdjacentHTML('afterbegin', `<div class="field"><label>Nombre</label><input name="name" value="${escapeHtml(item.name)}" required></div><div class="field"><label>Especialidad</label><input name="specialty" value="${escapeHtml(item.specialty)}" required></div><div class="field"><label>Email de acceso</label><input name="email" type="email" value="${escapeHtml(item.email || '')}" required></div><div class="field"><label>Cambiar contraseña (opcional)</label><input name="password" type="password" minlength="10" autocomplete="new-password"></div><div class="field full"><label>Descripción</label><textarea name="description" rows="2">${escapeHtml(item.description || '')}</textarea></div><div class="field full"><label>Foto actual</label>${item.photo ? `<img class="admin-photo-preview" src="${escapeHtml(item.photo)}" alt="Foto de ${escapeHtml(item.name)}">` : '<span class="notice">Sin foto cargada</span>'}</div><div class="field full"><label>Cambiar foto (JPG, PNG o WebP · máx. 6 MB)</label><input name="photoFile" type="file" accept="image/jpeg,image/png,image/webp"></div>`); form.querySelectorAll('[name="price"], [name="durationMinutes"]').forEach(input => input.closest('.field')?.remove()); });
+      professionalsData.professionals.forEach(item => { const form = $(`.professional-edit[data-professional="${item.id}"]`); if (!form) return; form.insertAdjacentHTML('afterbegin', `<div class="field"><label>Nombre</label><input name="name" value="${escapeHtml(item.name)}" required></div><div class="field"><label>Especialidad</label><input name="specialty" value="${escapeHtml(item.specialty)}" required></div><div class="field"><label>Email de acceso</label><input name="email" type="email" value="${escapeHtml(item.email || '')}" required></div><div class="field"><label>Cambiar contraseña (opcional)</label><input name="password" type="password" minlength="10" autocomplete="new-password"></div><div class="field full"><label>Descripción</label><textarea name="description" rows="2">${escapeHtml(item.description || '')}</textarea></div><div class="field full"><label>Foto actual</label>${item.photo ? `<img class="admin-photo-preview" src="${escapeHtml(mediaUrl(item.photo))}" alt="Foto de ${escapeHtml(item.name)}">` : '<span class="notice">Sin foto cargada</span>'}</div><div class="field full"><label>Cambiar foto (JPG, PNG o WebP · máx. 6 MB)</label><input name="photoFile" type="file" accept="image/jpeg,image/png,image/webp"></div>`); form.querySelectorAll('[name="price"], [name="durationMinutes"]').forEach(input => input.closest('.field')?.remove()); });
       $('#new-professional').addEventListener('submit', async event => { event.preventDefault(); const data = formData(event.target); const file = data.photoFile; delete data.photoFile; try { const created = await api('/api/admin/professionals', { method: 'POST', body: JSON.stringify(data) }); if (file && file.size) await uploadProfessionalPhoto(created.professional.id, file); toast('Profesional creado. El profesional podrá cargar sus tratamientos y valores desde su cuenta.'); await loadProfessionals(); renderPortal(); } catch (error) { toast(error.message); } });
       $$('.professional-edit').forEach(form => form.addEventListener('submit', async event => { event.preventDefault(); const data = formData(form); data.active = data.active === 'true'; const file = data.photoFile; delete data.photoFile; try { await api(`/api/admin/professionals/${form.dataset.professional}`, { method: 'PATCH', body: JSON.stringify(data) }); if (file && file.size) await uploadProfessionalPhoto(form.dataset.professional, file); toast('Profesional actualizado.'); await loadProfessionals(); renderPortal(); } catch (error) { toast(error.message); } }));
       professionalsData.professionals.filter(item => item.turnerMode === 'AURA_VITAL').forEach(professional => {
@@ -406,24 +392,38 @@
       $('#admin-appointments').addEventListener('click', async event => { const button = event.target.closest('[data-save-appointment]'); if (!button) return; const row = button.closest('[data-appointment-row]'); const data = { date: $('[data-edit-date]', row).value, time: $('[data-edit-time]', row).value, price: Number($('[data-edit-price]', row).value) }; try { await api(`/api/admin/appointments/${button.dataset.saveAppointment}`, { method: 'PATCH', body: JSON.stringify(data) }); toast('Turno actualizado.'); renderPortal(); } catch (error) { toast(error.message); } });
     };
     const showSettings = async () => { const { settings } = await api('/api/admin/settings'); view.innerHTML = `<div class="portal-panel"><h3>Reglas de agenda y cancelación</h3><form id="settings-form" class="portal-form"><div class="field"><label>Anticipación mínima (horas)</label><input name="minBookingHours" type="number" min="0" value="${settings.minBookingHours}" required></div><div class="field"><label>Anticipación máxima (días)</label><input name="maxBookingDays" type="number" min="1" max="365" value="${settings.maxBookingDays}" required></div><div class="field"><label>Cancelar con anticipación (horas)</label><input name="cancellationHours" type="number" min="0" value="${settings.cancellationHours}" required></div><button class="button full">Guardar reglas</button></form></div>`; $('#settings-form').addEventListener('submit', async event => { event.preventDefault(); const data = formData(event.target); Object.keys(data).forEach(key => data[key] = Number(data[key])); try { await api('/api/admin/settings', { method: 'PATCH', body: JSON.stringify(data) }); toast('Reglas actualizadas.'); } catch (error) { toast(error.message); } }); };
-    const tabs = { overview: showOverview, professionals: showProfessionals, appointments: showAppointments, settings: showSettings };
-    $$('#portal-content [data-admin-tab]').forEach(button => button.addEventListener('click', () => Promise.resolve(tabs[button.dataset.adminTab]()).catch(error => toast(error.message))));
+    let statsFilter = { period: 'month', professionalId: '', status: '', from: '', to: '' };
     const addStatsFilters = () => {
-      view.insertAdjacentHTML('afterbegin', `<div class="portal-panel"><h3>Filtrar estadísticas</h3><form id="stats-filter" class="portal-form"><div class="field"><label>Período</label><select name="period"><option value="week">Semana</option><option value="month" selected>Mes</option><option value="year">Año</option><option value="custom">Rango de fechas</option></select></div><div class="field"><label>Profesional</label><select name="professionalId"><option value="">Todos</option>${professionalsData.professionals.map(p => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}</option>`).join('')}</select></div><div class="field"><label>Estado</label><select name="status"><option value="">Todos</option><option value="pending">Pendiente</option><option value="confirmed">Confirmado</option><option value="completed">Realizado</option><option value="cancelled">Cancelado</option><option value="no_show">Ausente</option></select></div><div class="field"><label>Desde</label><input name="from" type="date"></div><div class="field"><label>Hasta</label><input name="to" type="date"></div><button class="button full">Aplicar filtros</button></form></div>`);
-      $('#stats-filter [name=period]').addEventListener('change', event => { const custom = event.target.value === 'custom'; $('#stats-filter [name=from]').disabled = !custom; $('#stats-filter [name=to]').disabled = !custom; });
-      $('#stats-filter [name=from]').disabled = true; $('#stats-filter [name=to]').disabled = true;
-      $('#stats-filter').addEventListener('submit', async event => {
-        event.preventDefault(); const values = formData(event.target); const query = new URLSearchParams();
-        if (values.period === 'custom') { if (values.from) query.set('from', values.from); if (values.to) query.set('to', values.to); }
-        else { const now = new Date(); let from; if (values.period === 'week') from = new Date(now.getTime() - 7 * 86400000); else if (values.period === 'month') from = new Date(now.getTime() - 30 * 86400000); else from = new Date(now.getTime() - 365 * 86400000); query.set('from', from.toISOString().slice(0, 10)); query.set('to', dateToday()); }
+      const selectOptions = (options, current) => options.map(([value, label]) => `<option value="${escapeHtml(value)}"${value === current ? ' selected' : ''}>${escapeHtml(label)}</option>`).join('');
+      const professionalOptions = [['', 'Todos'], ...professionalsData.professionals.map(p => [p.id, p.name])];
+      const statusOptions = [['', 'Todos'], ['pending', 'Pendiente'], ['confirmed', 'Confirmado'], ['completed', 'Realizado'], ['cancelled', 'Cancelado'], ['no_show', 'Ausente']];
+      view.insertAdjacentHTML('afterbegin', `<div class="portal-panel"><h3>Filtrar estadísticas</h3><form id="stats-filter" class="portal-form"><div class="field"><label>Período</label><select name="period">${selectOptions([['week', 'Semana'], ['month', 'Mes'], ['year', 'Año'], ['custom', 'Rango de fechas']], statsFilter.period)}</select></div><div class="field"><label>Profesional</label><select name="professionalId">${selectOptions(professionalOptions, statsFilter.professionalId)}</select></div><div class="field"><label>Estado</label><select name="status">${selectOptions(statusOptions, statsFilter.status)}</select></div><div class="field"><label>Desde</label><input name="from" type="date" value="${escapeHtml(statsFilter.from)}"></div><div class="field"><label>Hasta</label><input name="to" type="date" value="${escapeHtml(statsFilter.to)}"></div><button class="button full">Aplicar filtros</button></form></div>`);
+      const form = $('#stats-filter'); const periodSelect = form.elements.period; const fromInput = form.elements.from; const toInput = form.elements.to;
+      const markCustom = () => { if (fromInput.value || toInput.value) periodSelect.value = 'custom'; };
+      fromInput.addEventListener('change', markCustom); toInput.addEventListener('change', markCustom);
+      periodSelect.addEventListener('change', () => { if (periodSelect.value !== 'custom') { fromInput.value = ''; toInput.value = ''; } });
+      form.addEventListener('submit', async event => {
+        event.preventDefault(); const values = formData(form); const query = new URLSearchParams();
+        const from = values.from || ''; const to = values.to || '';
+        if (from && to && from > to) { toast('La fecha «Desde» no puede ser posterior a «Hasta».'); return; }
+        let period = values.period; if (from || to) period = 'custom';
+        if (period === 'custom') { if (from) query.set('from', from); if (to) query.set('to', to); }
+        else { const now = new Date(); let start; if (period === 'week') start = new Date(now.getTime() - 7 * 86400000); else if (period === 'month') start = new Date(now.getTime() - 30 * 86400000); else start = new Date(now.getTime() - 365 * 86400000); query.set('from', start.toISOString().slice(0, 10)); query.set('to', dateToday()); }
         if (values.professionalId) query.set('professionalId', values.professionalId); if (values.status) query.set('status', values.status);
-        try { stats = await api(`/api/admin/stats?${query}`); showOverview(); addStatsFilters(); } catch (error) { toast(error.message); }
+        statsFilter = { period, professionalId: values.professionalId || '', status: values.status || '', from, to };
+        try { stats = await api(`/api/admin/stats?${query}`); renderOverview(); } catch (error) { toast(error.message); }
       });
       const maxRevenue = Math.max(1, ...stats.byPeriod.map(item => item.revenue));
       const chart = stats.byPeriod.map(item => `<div style="display:grid;grid-template-columns:90px 1fr 110px;gap:12px;align-items:center;margin:10px 0;font-size:12px"><span>${escapeHtml(item.period)}</span><div style="height:12px;background:var(--sand);border-radius:20px;overflow:hidden"><div style="height:100%;width:${Math.max(3, item.revenue / maxRevenue * 100)}%;background:var(--gold);border-radius:20px"></div></div><strong>$ ${Number(item.revenue).toLocaleString('es-AR')}</strong></div>`).join('') || '<p class="notice">Sin turnos registrados para crear el gráfico.</p>';
       view.insertAdjacentHTML('beforeend', `<div class="portal-panel"><h3>Evolución de facturación · turnos realizados</h3>${chart}</div>`);
     };
-    showOverview(); addStatsFilters();
+    const renderOverview = () => { showOverview(); addStatsFilters(); };
+    const tabs = { overview: renderOverview, professionals: showProfessionals, appointments: showAppointments, settings: showSettings };
+    $$('#portal-content [data-admin-tab]').forEach(button => button.addEventListener('click', () => {
+      $$('#portal-content [data-admin-tab]').forEach(tab => { const active = tab === button; tab.classList.toggle('is-active', active); if (active) tab.setAttribute('aria-current', 'page'); else tab.removeAttribute('aria-current'); });
+      Promise.resolve(tabs[button.dataset.adminTab]()).catch(error => toast(error.message));
+    }));
+    renderOverview();
   }
 
   (async () => {
@@ -433,9 +433,7 @@
     if (state.user) updateAccountButton();
   })();
 
-  const GOOGLE_REVIEWS_URL = 'https://maps.app.goo.gl/6MYYkXz3YeLJorZH7';
-  const GOOGLE_REVIEW_FORM_URL = 'https://share.google/KkgQVZW4HWienisuA';
-  const GOOGLE_MAPS_EMBED_URL = 'https://www.google.com/maps?q=Aura%20Est%C3%A9tica%20Integral%2C%20Libertad%20351%2C%20Darregueira%2C%20Buenos%20Aires%2C%20Argentina&output=embed';
+  const GOOGLE_REVIEW_FORM_URL = 'https://www.google.com/search?sca_esv=49bdcec4cccda363&sxsrf=AKL5yDiY22lMkm7yraKeof46Gg8-5X77VQ:1796153025515&kgmid=/g/11p32tt966&q=Aura+Vital&shem=dlvs1,epsd1,esd2e,ltae,rimspwouoe,sdpie&shndl=30&source=sh/x/loc/uni/m1/1&kgs=cd6d90a43e176b20&utm_source=dlvs1,epsd1,esd2e,ltae,rimspwouoe,sdpie,sh/x/loc/uni/m1/1#lrd=0x95e96b1d22e7715d:0xfd9caf55fb1fedea,3,,,,';
   const GOOGLE_STAR_PATH = 'M12 2.8l2.85 5.78 6.38.93-4.62 4.5 1.09 6.35L12 17.36l-5.7 3-1.09-6.35-4.62-4.5 6.38-.93z';
   const safeUrl = (value, fallback) => {
     if (!value) return fallback;
@@ -534,9 +532,20 @@
     if (controls) controls.hidden = true;
     track.setAttribute('aria-busy', 'false');
     track.dataset.count = '0';
-    $('[data-google-reviews-link]')?.setAttribute('href', GOOGLE_REVIEWS_URL);
-    $('[data-google-review-link]')?.setAttribute('href', GOOGLE_REVIEW_FORM_URL);
-    track.innerHTML = `<div class="google-reviews-embed"><iframe title="Reseñas de Aura Vital en Google Maps" src="${GOOGLE_MAPS_EMBED_URL}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe><p class="google-reviews-embed-note">Las opiniones se cargan desde Google. Si no se muestran, abrí «Ver todas las reseñas en Google».</p></div>`;
+    const allReviewsLink = $('[data-google-reviews-link]');
+    const reviewFormLink = $('[data-google-review-link]');
+    if (allReviewsLink) allReviewsLink.hidden = true;
+    if (reviewFormLink) {
+      reviewFormLink.href = GOOGLE_REVIEW_FORM_URL;
+      reviewFormLink.target = '_blank';
+      reviewFormLink.rel = 'noopener noreferrer';
+    }
+    const sectionIntro = $('#comunidad .section-head > p');
+    if (sectionIntro) sectionIntro.textContent = 'Si ya nos visitaste, tu opinión puede ayudar a otras personas a conocernos.';
+    if (reviewFormLink) reviewFormLink.innerHTML = 'Dejar mi reseña en Google <span aria-hidden="true">↗</span>';
+    if (ratingSummary) ratingSummary.hidden = true;
+    track.innerHTML = '<div class="google-reviews-status"><span class="google-empty-mark" aria-hidden="true">✳</span><strong>¿Ya nos visitaste?</strong><p>Compartí tu experiencia en Google y ayudá a otras personas a conocernos.</p></div>';
+    $('#google-reviews-shell')?.classList.add('is-visible');
   }
   loadGoogleReviews();
 

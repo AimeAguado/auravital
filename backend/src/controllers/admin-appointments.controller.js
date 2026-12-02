@@ -30,8 +30,8 @@ class AdminAppointmentsController {
       const created = { id: id(), professionalId, patientId: patient.id, date, time, startAt, endAt, price, status: 'confirmed', source, ...(source === 'AURA_VITAL' ? { confirmationEmailStatus: 'pending', reminderEmailStatus: 'pending', confirmationEmailEvent: id() } : {}), createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), createdBy: req.user.id };
       db.appointments.push(created); audit(db, req.user, 'admin.appointment.created', { appointmentId: created.id, professionalId, patientId: patient.id, source }); return created;
     });
+    await notifications.process().catch(error => console.error(`Error en notificaciones de turno: ${error.message}`));
     res.status(201).json({ appointment });
-    setImmediate(() => notifications.process().catch(error => console.error(`Error en notificaciones de turno: ${error.message}`)));
   }
 
   async update(req, res) {
@@ -71,8 +71,8 @@ class AdminAppointmentsController {
       }
       item.updatedAt = new Date().toISOString(); audit(db, req.user, 'admin.appointment.updated', { appointmentId: item.id, from: old, to: { professionalId: item.professionalId, patientId: item.patientId, date: item.date, time: item.time } }); return item;
     });
+    if (req.body.status === 'confirmed') await notifications.process().catch(error => console.error(`Error en notificaciones de turno: ${error.message}`));
     res.json({ appointment });
-    if (req.body.status === 'confirmed') setImmediate(() => notifications.process().catch(error => console.error(`Error en notificaciones de turno: ${error.message}`)));
   }
 }
 

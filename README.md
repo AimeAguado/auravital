@@ -49,7 +49,7 @@ La configuración privada permanece en `.env` (excluido de Git). Las variables p
 
 Configurá `RESEND_API_KEY` y `RESEND_FROM_EMAIL` en `.env` o en el entorno del servidor. El remitente debe pertenecer a un dominio verificado en Resend, por ejemplo `Aura Vital <turnos@tu-dominio-verificado.com>`. Sin estas variables, las notificaciones quedan pendientes y se reintentan cuando el servicio vuelva a estar configurado.
 
-Cuando el paciente confirma su reserva, el turno queda confirmado inmediatamente, Aura Vital envía el correo de confirmación y programa un recordatorio 24 horas antes. El paciente puede cancelar sus turnos activos en cualquier momento. El recordatorio solo se envía mientras el turno siga confirmado. Un proceso del backend revisa las notificaciones cada minuto; el proveedor recibe una clave idempotente por turno y evento para evitar reenvíos duplicados.
+Cuando el paciente confirma su reserva, el turno queda confirmado inmediatamente y Aura Vital envía un correo de confirmación. El proceso del backend revisa cada minuto los turnos confirmados y envía un recordatorio al entrar en las 24 horas previas. El recordatorio solo se envía mientras el turno siga confirmado. Los correos usan claves idempotentes y se reintentan ante fallos. «¿Olvidaste tu contraseña?» envía un enlace de un solo uso, válido durante 30 minutos. Ambos correos de autenticación y los de turnos requieren las mismas variables de Resend configuradas arriba.
 
 ### Reseñas de Google
 

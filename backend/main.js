@@ -6,7 +6,7 @@ const express = require('express');
 const { NestFactory } = require('@nestjs/core');
 const { AppModule } = require('./src/app.module');
 const { ApiErrorFilter } = require('./src/filters/api-error.filter');
-const { securityHeaders, parseCookies, enforceSameOrigin, loadUser, apiErrorHandler } = require('./src/middleware/http');
+const { applyCors, securityHeaders, parseCookies, enforceSameOrigin, loadUser, apiErrorHandler } = require('./src/middleware/http');
 const { IMAGE_TYPES } = require('./src/common/images');
 const { uploadsRoot } = require('./src/common/uploads');
 const { notifications } = require('./src/common/notifications');
@@ -21,12 +21,14 @@ async function createApp({ serveFrontend = true } = {}) {
   const instance = app.getHttpAdapter().getInstance();
 
   instance.disable('x-powered-by');
+  instance.use(applyCors);
   instance.use(securityHeaders);
   instance.use(express.json({ limit: '256kb' }));
   instance.use(express.raw({ type: Object.keys(IMAGE_TYPES), limit: '6mb' }));
   instance.use(parseCookies);
   instance.use('/api', enforceSameOrigin);
   instance.use('/uploads', express.static(uploadsRoot, { maxAge: '7d' }));
+  instance.use('/api/uploads', express.static(uploadsRoot, { maxAge: '7d' }));
   instance.use('/api', loadUser);
   instance.use(apiErrorHandler);
 

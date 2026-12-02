@@ -26,8 +26,8 @@ class AppointmentsController {
       audit(db, req.user, 'appointment.created', { appointmentId: created.id, professionalId, date, time });
       return created;
     });
+    await notifications.process().catch(error => console.error(`Error en notificaciones de turno: ${error.message}`));
     res.status(201).json({ appointment });
-    setImmediate(() => notifications.process().catch(error => console.error(`Error en notificaciones de turno: ${error.message}`)));
   }
 
   async list(req, res) {
@@ -74,8 +74,8 @@ class AppointmentsController {
       audit(db, req.user, 'appointment.status.changed', { appointmentId: item.id, from: oldStatus, to: status });
       return item;
     });
+    if (status === 'confirmed') await notifications.process().catch(error => console.error(`Error en notificaciones de turno: ${error.message}`));
     res.json({ appointment });
-    if (status === 'confirmed') setImmediate(() => notifications.process().catch(error => console.error(`Error en notificaciones de turno: ${error.message}`)));
   }
 }
 

@@ -130,6 +130,8 @@ test('serializa reservas concurrentes y aísla los turnos de cada paciente', asy
   assert.equal(other.payload.appointments.length, 0);
   const admin = await request('/api/auth/login', { method: 'POST', body: JSON.stringify({ email: 'admin@test.invalid', password }) });
   const adminAppointments = await request('/api/appointments', { cookie: admin.cookie });
+  const appointmentStats = await request('/api/admin/stats', { cookie: admin.cookie });
+  assert.equal(appointmentStats.payload.scheduledValue, 12000, 'Los turnos activos deben sumar su valor como importe en agenda.');
   const patientData = adminAppointments.payload.appointments.find(item => item.patient?.email === 'booking1@test.invalid')?.patient;
   assert.ok(patientData);
   assert.equal('dni' in patientData, false);
@@ -160,10 +162,16 @@ test('profesionales ven únicamente sus turnos y pueden gestionar su agenda', as
   const publicProfile = (await request('/api/professionals')).payload.professionals.find(item => item.id === professionalId);
   assert.equal(publicProfile.treatments[0].price, 25000);
   const pactDate = new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
-  const dateSchedule = await request('/api/professional/me/date-schedule', { method: 'PATCH', cookie: login.cookie, body: JSON.stringify({ dateSchedules: [{ date: pactDate, intervals: [{ start: '13:00', end: '14:00', enabled: true }] }] }) });
+  const expiredDate = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const dateSchedule = await request('/api/professional/me/date-schedule', { method: 'PATCH', cookie: login.cookie, body: JSON.stringify({ dateSchedules: [{ date: expiredDate, intervals: [{ start: '09:00', end: '10:00', enabled: true }] }, { date: pactDate, intervals: [{ start: '13:00', end: '14:00', enabled: true }] }] }) });
   assert.equal(dateSchedule.status, 200);
+  assert.deepEqual(dateSchedule.payload.professional.dateSchedules.map(item => item.date), [pactDate], 'Las fechas anteriores se descartan al actualizar el calendario.');
   const pactAvailability = await request(`/api/professionals/${professionalId}/availability?from=${pactDate}&to=${pactDate}&treatmentId=test-treatment`);
   assert.deepEqual(pactAvailability.payload.slots.map(slot => slot.time), ['13:00']);
+  const disabledDateSchedule = await request('/api/professional/me/date-schedule', { method: 'PATCH', cookie: login.cookie, body: JSON.stringify({ dateSchedules: [{ date: pactDate, intervals: [{ start: '13:00', end: '14:00', enabled: false }] }] }) });
+  assert.equal(disabledDateSchedule.status, 200, 'Desactivar una franja puntual debe guardar los cambios.');
+  const restoredDateSchedule = await request('/api/professional/me/date-schedule', { method: 'PATCH', cookie: login.cookie, body: JSON.stringify({ dateSchedules: [{ date: pactDate, intervals: [{ start: '13:00', end: '14:00', enabled: true }] }] }) });
+  assert.equal(restoredDateSchedule.status, 200, 'La franja puntual se puede volver a activar.');
   const weeklyUpdate = await request('/api/professional/me/schedule', { method: 'PATCH', cookie: login.cookie, body: JSON.stringify({ schedule: [{ weekday: new Date(`${pactDate}T12:00:00Z`).getUTCDay(), start: '15:00', end: '16:00', enabled: true }] }) });
   assert.equal(weeklyUpdate.status, 200);
   const weeklyAvailability = await request(`/api/professionals/${professionalId}/availability?from=${pactDate}&to=${pactDate}&treatmentId=test-treatment`);

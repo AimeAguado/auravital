@@ -1,6 +1,6 @@
 const crypto = require('node:crypto');
 const { promisify } = require('node:util');
-const { sessionSecret } = require('./config');
+const { sessionSecret, corsOrigins } = require('./config');
 
 const scrypt = promisify(crypto.scrypt);
 const COOKIE_NAME = 'auravital_session';
@@ -42,9 +42,10 @@ function readSession(token) {
 
 function setSession(res, userId) {
   const expiresAt = Date.now() + SESSION_MAX_AGE;
+  const crossSite = process.env.NODE_ENV === 'production' && corsOrigins.length > 0;
   res.cookie(COOKIE_NAME, signSession(userId, expiresAt), {
     httpOnly: true,
-    sameSite: 'lax',
+    sameSite: crossSite ? 'none' : 'lax',
     secure: process.env.NODE_ENV === 'production',
     maxAge: SESSION_MAX_AGE,
     path: '/',
@@ -52,7 +53,8 @@ function setSession(res, userId) {
 }
 
 function clearSession(res) {
-  res.clearCookie(COOKIE_NAME, { httpOnly: true, sameSite: 'lax', path: '/' });
+  const crossSite = process.env.NODE_ENV === 'production' && corsOrigins.length > 0;
+  res.clearCookie(COOKIE_NAME, { httpOnly: true, sameSite: crossSite ? 'none' : 'lax', secure: process.env.NODE_ENV === 'production', path: '/' });
 }
 
 function sessionUserId(req) {

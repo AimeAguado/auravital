@@ -15,13 +15,21 @@ if (fs.existsSync(envFile)) {
 
 let sessionSecret = process.env.SESSION_SECRET;
 if (!sessionSecret || sessionSecret.startsWith('replace-')) {
-  const secretFile = path.join(root, '.data', 'session-secret');
-  fs.mkdirSync(path.dirname(secretFile), { recursive: true });
+  const secretFile = path.join(process.env.VERCEL ? '/tmp' : root, '.data', 'session-secret');
+  try { fs.mkdirSync(path.dirname(secretFile), { recursive: true }); } catch {}
   try { sessionSecret = fs.readFileSync(secretFile, 'utf8').trim(); }
   catch {
     sessionSecret = crypto.randomBytes(64).toString('base64url');
     try { fs.writeFileSync(secretFile, sessionSecret, { flag: 'wx', mode: 0o600 }); }
-    catch (error) { if (error.code !== 'EEXIST') throw error; sessionSecret = fs.readFileSync(secretFile, 'utf8').trim(); }
+    catch (error) {
+      if (error.code === 'EEXIST') {
+        try { sessionSecret = fs.readFileSync(secretFile, 'utf8').trim(); } catch {}
+      } else if (!process.env.VERCEL) {
+        throw error;
+      } else {
+        console.warn('SESSION_SECRET no configurada; usando secreto efímero en Vercel.');
+      }
+    }
   }
   process.env.SESSION_SECRET = sessionSecret;
 }
@@ -35,6 +43,7 @@ module.exports = {
   mongoDbName: process.env.MONGODB_DB || 'auravital',
   mongoDnsServers: (process.env.MONGODB_DNS_SERVERS || '').split(',').map(value => value.trim()).filter(Boolean),
   dataStore: process.env.DATA_STORE || 'json',
+  corsOrigins: (process.env.CORS_ORIGIN || '').split(',').map(value => value.trim()).filter(Boolean),
   resendApiKey: process.env.RESEND_API_KEY || '',
   resendFromEmail: process.env.RESEND_FROM_EMAIL || '',
   googlePlacesApiKey: process.env.GOOGLE_PLACES_API_KEY || '',

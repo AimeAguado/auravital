@@ -1,0 +1,14 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "version": 2,
+  "builds": [
+    {
+      "src": "server/api.js",
+      "use": "@vercel/node",
+      "config": { "includeFiles": ["backend/**"] }
+    }
+  ],
+  "routes": [
+    { "src": "/(.*)", "dest": "/server/api.js" }
+  ]
+}

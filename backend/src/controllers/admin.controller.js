@@ -22,7 +22,7 @@ class AdminController {
     if (req.query.professionalId) externalRecords = externalRecords.filter(item => item.professionalId === req.query.professionalId);
     if (req.query.status && APPOINTMENT_STATES.has(req.query.status)) records = records.filter(item => item.status === req.query.status);
     if (req.query.status && APPOINTMENT_STATES.has(req.query.status)) externalRecords = externalRecords.filter(item => item.status === req.query.status);
-    const byProfessional = db.professionals.map(professional => {
+    const byProfessional = db.professionals.filter(professional => !req.query.professionalId || professional.id === req.query.professionalId).map(professional => {
       const items = records.filter(item => item.professionalId === professional.id);
       return { professionalId: professional.id, name: professional.name, turnerMode: professional.turnerMode, externalAppointments: externalRecords.filter(item => item.professionalId === professional.id).length, total: items.length, completed: items.filter(item => item.status === 'completed').length, cancelled: items.filter(item => item.status === 'cancelled').length, pending: items.filter(item => ['pending', 'confirmed'].includes(item.status)).length, revenue: items.filter(item => item.status === 'completed').reduce((sum, item) => sum + Number(item.price || 0), 0), scheduledValue: items.filter(item => ['pending', 'confirmed'].includes(item.status)).reduce((sum, item) => sum + Number(item.price || 0), 0) };
     });

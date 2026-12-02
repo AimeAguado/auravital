@@ -202,6 +202,12 @@ test('administradores pueden acceder a estadísticas; el turnero BlipDoc queda s
   assert.equal(stats.status, 200);
   assert.equal(stats.payload.completed, 1);
   assert.equal(stats.payload.revenue, 12000);
+  const filteredStats = await request(`/api/admin/stats?professionalId=${professionalId}`, { cookie: login.cookie });
+  assert.equal(filteredStats.payload.byProfessional.length, 1);
+  assert.equal(filteredStats.payload.byProfessional[0].professionalId, professionalId);
+  const unmatchedStats = await request('/api/admin/stats?professionalId=unknown-professional', { cookie: login.cookie });
+  assert.equal(unmatchedStats.payload.byProfessional.length, 0);
+  assert.equal(unmatchedStats.payload.total, 0);
 });
 
 test('el administrador crea un perfil BlipDoc y el público recibe su enlace externo', async () => {

@@ -587,6 +587,8 @@ import { apiUrl, mediaUrl } from './src/api-base.js';
   loadGoogleReviews();
 
   const contactSection = $('#contacto');
+  const mapFrame = $('[data-map-frame]');
+  mapFrame?.addEventListener('load', () => mapFrame.closest('.map-card')?.classList.add('is-map-loaded'), { once: true });
   if (contactSection && 'IntersectionObserver' in window && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     contactSection.classList.add('contact-motion-ready');
     const contactObserver = new IntersectionObserver(entries => {

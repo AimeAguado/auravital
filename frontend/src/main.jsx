@@ -75,7 +75,7 @@ function useLiveProfessionals() {
       document.removeEventListener('auravital:professionals-error', receiveError);
     };
   }, []);
-  return { professionals, error };
+  return { professionals, error, pending: professionals === null };
 }
 
 function extraProfessionals(professionals) {
@@ -114,15 +114,14 @@ function SpecialtyList() {
 }
 
 function ProfessionalList() {
-  const { professionals, error } = useLiveProfessionals();
-
-  if (professionals === null) return <p className="notice">Cargando profesionales...</p>;
-  const extras = extraProfessionals(professionals);
+  const { professionals, error, pending } = useLiveProfessionals();
+  const availableProfessionals = professionals || [];
+  const extras = extraProfessionals(availableProfessionals);
 
   return <>
     {error && <p className="notice professional-load-error">No pudimos cargar las agendas. El equipo está disponible para que consultes por contacto.</p>}
     {team.map(person => {
-      const professional = matchProfessional(person, professionals);
+      const professional = matchProfessional(person, availableProfessionals);
       const isBlipdoc = person.mode === 'BLIPDOC';
       return (
         <article className="professional-card" id={`profesional-${person.key}`} key={person.key}>
@@ -136,7 +135,9 @@ function ProfessionalList() {
               <strong>{isBlipdoc ? 'Modalidad de reserva' : 'Atención personalizada'}</strong><br />
               {isBlipdoc ? 'Reservá tu consulta directamente desde BlipDoc.' : 'Consultá disponibilidad con el equipo de Aura Vital.'}
             </div>
-            {isBlipdoc
+            {!isBlipdoc && pending
+              ? <button className="button professional-booking" type="button" disabled aria-live="polite">Preparando agenda…</button>
+              : isBlipdoc
               ? (person.blipdocUrl || professional?.blipdocUrl)
                 ? <a className="button professional-booking secondary" href={person.blipdocUrl || professional?.blipdocUrl} target="_blank" rel="noopener noreferrer">Sacar turno por BlipDoc ↗</a>
                 : <button className="button professional-booking secondary" type="button" data-professional-contact={person.name}>Sacar turno por BlipDoc ↗</button>

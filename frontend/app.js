@@ -294,8 +294,8 @@ import { apiUrl, mediaUrl } from './src/api-base.js';
         return `<button type="button" class="professional-calendar-day${value === selectedAgendaDate ? ' selected' : ''}${hasHours ? ' has-hours' : ''}" data-calendar-date="${value}" ${value < dateToday() ? 'disabled' : ''}><span>${day}</span>${hasHours ? '<i aria-label="Tiene horarios"></i>' : ''}</button>`;
       }).join('');
       const monthName = new Intl.DateTimeFormat('es-AR', { month: 'long', year: 'numeric' }).format(calendarMonth);
-      const selected = (professional.dateSchedules || []).find(item => item.date === selectedAgendaDate);
-      const rangesHtml = (selected?.intervals || []).map((item, index) => `<div class="professional-date-range${item.enabled === false ? ' disabled' : ''}"><span>${escapeHtml(item.start)} – ${escapeHtml(item.end)}</span><button type="button" data-date-range-toggle="${index}" aria-label="${item.enabled === false ? 'Habilitar' : 'Inhabilitar'} franja">${item.enabled === false ? 'Habilitar' : '×'}</button></div>`).join('') || '<p class="professional-date-empty">No hay horarios configurados para esta fecha.</p>';
+       const selected = (professional.dateSchedules || []).find(item => item.date === selectedAgendaDate);
+       const rangesHtml = (selected?.intervals || []).map((item, index) => `<div class="professional-date-range${item.enabled === false ? ' disabled' : ''}"><span>${escapeHtml(item.start)} – ${escapeHtml(item.end)}</span><button type="button" data-date-range-remove="${index}" aria-label="Eliminar franja">×</button></div>`).join('') || '<p class="professional-date-empty">No hay horarios configurados para esta fecha.</p>';
       return `<div class="portal-panel professional-date-calendar-panel"><div class="professional-panel-heading"><div><h3>Días para turnos</h3><p>Elegí una fecha y agregá los horarios disponibles para ese día.</p></div><span class="professional-live-badge">Fechas puntuales</span></div><div class="professional-date-calendar-layout"><div class="professional-month-calendar"><div class="professional-month-heading"><button type="button" data-calendar-month="-1" aria-label="Mes anterior">‹</button><strong>${escapeHtml(monthName)}</strong><button type="button" data-calendar-month="1" aria-label="Mes siguiente">›</button></div><div class="professional-month-grid">${['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'].map(label => `<span class="professional-calendar-weekday">${label}</span>`).join('')}${blanks}${dateButtons}</div><div class="professional-calendar-legend"><span><i class="configured"></i>Con horarios</span><span><i></i>Sin configurar</span></div></div><div class="professional-date-editor"><h4>${escapeHtml(fmtDate(selectedAgendaDate))}</h4><div class="professional-date-ranges">${rangesHtml}</div><form id="professional-date-hours-form" class="portal-form professional-date-hours-form"><div class="field"><label>Desde</label><input name="start" type="time" value="09:00" required></div><div class="field"><label>Hasta</label><input name="end" type="time" value="13:00" required></div><button class="button">+ Agregar horario</button></form></div></div></div>`;
     };
     const showAgenda = () => {
@@ -306,9 +306,18 @@ import { apiUrl, mediaUrl } from './src/api-base.js';
       pane.innerHTML = renderDateCalendar();
       $('#professional-date-hours-form').addEventListener('submit', async event => {
         event.preventDefault();
-        const next = [...(professional.dateSchedules || [])];
-        const existing = next.find(day => day.date === selectedAgendaDate);
+        const next = (professional.dateSchedules || []).map(day => ({ ...day, intervals: [...(day.intervals || [])] }));
+        const duplicates = next.filter(day => day.date === selectedAgendaDate);
+        const existing = duplicates.shift();
+        if (existing) {
+          existing.intervals = [...existing.intervals, ...duplicates.flatMap(day => day.intervals || [])];
+          for (const duplicate of duplicates) next.splice(next.indexOf(duplicate), 1);
+        }
         const interval = formData(event.currentTarget);
+        const start = interval.start.split(':').reduce((hour, minute) => Number(hour) * 60 + Number(minute));
+        const end = interval.end.split(':').reduce((hour, minute) => Number(hour) * 60 + Number(minute));
+        if (end <= start) { toast('La hora de fin debe ser posterior a la de inicio.'); return; }
+        if ((existing?.intervals || []).some(item => item.enabled !== false && start < item.end.split(':').reduce((hour, minute) => Number(hour) * 60 + Number(minute)) && item.start.split(':').reduce((hour, minute) => Number(hour) * 60 + Number(minute)) < end)) { toast('Ese horario se superpone con otra franja del mismo día.'); return; }
         if (existing) existing.intervals.push({ ...interval, enabled: true });
         else next.push({ date: selectedAgendaDate, intervals: [{ ...interval, enabled: true }] });
         try { const result = await api('/api/professional/me/date-schedule', { method: 'PATCH', body: JSON.stringify({ dateSchedules: next }) }); professional = result.professional; showAgenda(); toast('Disponibilidad para la fecha agregada.'); }
@@ -358,7 +367,7 @@ import { apiUrl, mediaUrl } from './src/api-base.js';
     pane.addEventListener('click', async event => {
       const dateButton = event.target.closest('[data-calendar-date]');
       const monthButton = event.target.closest('[data-calendar-month]');
-      const rangeToggle = event.target.closest('[data-date-range-toggle]');
+       const rangeRemove = event.target.closest('[data-date-range-remove]');
       const unblock = event.target.closest('[data-unblock]');
       try {
         if (dateButton) { selectedAgendaDate = dateButton.dataset.calendarDate; showAgenda(); }
@@ -367,8 +376,10 @@ import { apiUrl, mediaUrl } from './src/api-base.js';
           const first = calendarDate(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), 1));
           selectedAgendaDate = first < dateToday() ? dateToday() : first;
           showAgenda();
-        } else if (rangeToggle) {
-          const dateSchedules = [...(professional.dateSchedules || [])].map(day => day.date === selectedAgendaDate ? { ...day, intervals: day.intervals.map((interval, index) => index === Number(rangeToggle.dataset.dateRangeToggle) ? { ...interval, enabled: interval.enabled === false } : interval) } : day);
+        } else if (rangeRemove) {
+          const dateSchedules = (professional.dateSchedules || []).map(day => ({ ...day, intervals: [...(day.intervals || [])] }));
+          const day = dateSchedules.find(item => item.date === selectedAgendaDate);
+          if (day) day.intervals.splice(Number(rangeRemove.dataset.dateRangeRemove), 1);
           const result = await api('/api/professional/me/date-schedule', { method: 'PATCH', body: JSON.stringify({ dateSchedules }) }); professional = result.professional; showAgenda(); toast('Disponibilidad puntual actualizada.');
         } else if (unblock) { await api(`/api/professional/me/blocks/${unblock.dataset.unblock}`, { method: 'DELETE' }); toast('Bloqueo eliminado.'); showBlocks(); }
       } catch (error) { toast(error.message); }
@@ -388,8 +399,38 @@ import { apiUrl, mediaUrl } from './src/api-base.js';
       view.innerHTML = `<div class="portal-panel"><h3>Dar de alta profesional</h3><form id="new-professional" class="portal-form"><div class="field"><label>Nombre y apellido</label><input name="name" required></div><div class="field"><label>Especialidad</label><input name="specialty" required></div><div class="field"><label>Email de acceso</label><input name="email" type="email" required></div><div class="field"><label>Contraseña inicial (mínimo 10)</label><input name="password" type="password" minlength="10" required></div><div class="field"><label>Precio</label><input name="price" type="number" min="0" step="0.01" required></div><div class="field"><label>Duración (minutos)</label><input name="durationMinutes" type="number" min="10" max="240" step="5" value="30" required></div><div class="field"><label>Modalidad</label><select name="turnerMode"><option value="AURA_VITAL">Turnero Aura Vital</option><option value="BLIPDOC">BlipDoc</option></select></div><div class="field"><label>Enlace BlipDoc (HTTPS)</label><input name="blipdocUrl" type="url" placeholder="https://..."></div><div class="field full"><label>Descripción</label><textarea name="description" rows="3"></textarea></div><div class="field full"><label>Foto (JPG, PNG o WebP · máx. 6 MB)</label><input name="photoFile" type="file" accept="image/jpeg,image/png,image/webp"></div><button class="button full">Crear profesional</button></form></div><div class="portal-panel"><h3>Equipo profesional</h3>${professionalsData.professionals.map(item => `<article class="profile-card"><strong>${escapeHtml(item.name)}</strong> · ${escapeHtml(item.specialty)} · ${item.active ? 'Activo' : 'Inactivo'} · ${escapeHtml(item.turnerMode)}<form class="professional-edit portal-form" data-professional="${escapeHtml(item.id)}"><div class="field"><label>Modalidad</label><select name="turnerMode"><option value="AURA_VITAL" ${item.turnerMode === 'AURA_VITAL' ? 'selected' : ''}>Aura Vital</option><option value="BLIPDOC" ${item.turnerMode === 'BLIPDOC' ? 'selected' : ''}>BlipDoc</option></select></div><div class="field"><label>Enlace externo</label><input name="blipdocUrl" type="url" value="${escapeHtml(item.blipdocUrl || '')}"></div><div class="field"><label>Precio</label><input name="price" type="number" min="0" step="0.01" value="${Number(item.price)}"></div><div class="field"><label>Duración</label><input name="durationMinutes" type="number" min="10" max="240" value="${Number(item.durationMinutes)}"></div><div class="field"><label>Estado</label><select name="active"><option value="true" ${item.active ? 'selected' : ''}>Activo</option><option value="false" ${!item.active ? 'selected' : ''}>Inactivo</option></select></div><button class="button small">Guardar</button></form></article>`).join('') || '<p class="notice">Todavía no hay profesionales dados de alta.</p>'}</div>`;
       $('#new-professional').querySelectorAll('[name="price"], [name="durationMinutes"]').forEach(input => input.closest('.field')?.remove());
       professionalsData.professionals.forEach(item => { const form = $(`.professional-edit[data-professional="${item.id}"]`); if (!form) return; form.insertAdjacentHTML('afterbegin', `<div class="field"><label>Nombre</label><input name="name" value="${escapeHtml(item.name)}" required></div><div class="field"><label>Especialidad</label><input name="specialty" value="${escapeHtml(item.specialty)}" required></div><div class="field"><label>Email de acceso</label><input name="email" type="email" value="${escapeHtml(item.email || '')}" required></div><div class="field"><label>Cambiar contraseña (opcional)</label><input name="password" type="password" minlength="10" autocomplete="new-password"></div><div class="field full"><label>Descripción</label><textarea name="description" rows="2">${escapeHtml(item.description || '')}</textarea></div><div class="field full"><label>Foto actual</label>${item.photo ? `<img class="admin-photo-preview" src="${escapeHtml(mediaUrl(item.photo))}" alt="Foto de ${escapeHtml(item.name)}">` : '<span class="notice">Sin foto cargada</span>'}</div><div class="field full"><label>Cambiar foto (JPG, PNG o WebP · máx. 6 MB)</label><input name="photoFile" type="file" accept="image/jpeg,image/png,image/webp"></div>`); form.querySelectorAll('[name="price"], [name="durationMinutes"]').forEach(input => input.closest('.field')?.remove()); });
-      $('#new-professional').addEventListener('submit', async event => { event.preventDefault(); const data = formData(event.target); const file = data.photoFile; delete data.photoFile; try { const created = await api('/api/admin/professionals', { method: 'POST', body: JSON.stringify(data) }); if (file && file.size) await uploadProfessionalPhoto(created.professional.id, file); toast('Profesional creado. El profesional podrá cargar sus tratamientos y valores desde su cuenta.'); await loadProfessionals(); renderPortal(); } catch (error) { toast(error.message); } });
+      professionalsData.professionals.filter(item => !item.active).forEach(item => {
+        const form = $(`.professional-edit[data-professional="${item.id}"]`);
+        form?.insertAdjacentHTML('afterend', `<button type="button" class="button secondary small" data-delete-professional="${escapeHtml(item.id)}">Borrar profesional definitivamente</button>`);
+      });
+      $('#new-professional').addEventListener('submit', async event => {
+        event.preventDefault();
+        const form = event.currentTarget;
+        const submit = form.querySelector('[type="submit"]');
+        if (submit.disabled) return;
+        const data = formData(form);
+        const file = data.photoFile;
+        delete data.photoFile;
+        submit.disabled = true;
+        try {
+          const created = await api('/api/admin/professionals', { method: 'POST', body: JSON.stringify(data) });
+          let photoError = '';
+          if (file && file.size) {
+            try { await uploadProfessionalPhoto(created.professional.id, file); }
+            catch (error) { photoError = error.message; }
+          }
+          toast(photoError
+            ? `Profesional creado, pero no se pudo guardar la foto: ${photoError}`
+            : 'Profesional creado. El profesional podrá cargar sus tratamientos y valores desde su cuenta.');
+          await loadProfessionals();
+          renderPortal();
+        } catch (error) {
+          toast(error.message);
+          submit.disabled = false;
+        }
+      });
       $$('.professional-edit').forEach(form => form.addEventListener('submit', async event => { event.preventDefault(); const data = formData(form); data.active = data.active === 'true'; const file = data.photoFile; delete data.photoFile; try { await api(`/api/admin/professionals/${form.dataset.professional}`, { method: 'PATCH', body: JSON.stringify(data) }); if (file && file.size) await uploadProfessionalPhoto(form.dataset.professional, file); toast('Profesional actualizado.'); await loadProfessionals(); renderPortal(); } catch (error) { toast(error.message); } }));
+      $$('[data-delete-professional]').forEach(button => button.addEventListener('click', async () => { const item = professionalsData.professionals.find(professional => professional.id === button.dataset.deleteProfessional); if (!item || !confirm(`¿Borrar definitivamente a ${item.name}? Esta acción no se puede deshacer.`)) return; button.disabled = true; try { await api(`/api/admin/professionals/${encodeURIComponent(item.id)}`, { method: 'DELETE' }); toast('Profesional borrado.'); await loadProfessionals(); renderPortal(); } catch (error) { toast(error.message); button.disabled = false; } }));
       professionalsData.professionals.filter(item => item.turnerMode === 'AURA_VITAL').forEach(professional => {
         const edit = $(`.professional-edit[data-professional="${professional.id}"]`); if (!edit) return;
         edit.insertAdjacentHTML('afterend', `<form class="admin-schedule-form portal-form" data-schedule-professional="${escapeHtml(professional.id)}"><strong class="field full">Disponibilidad semanal</strong><div class="field"><label>Día</label><select name="weekday"><option value="1">Lunes</option><option value="2">Martes</option><option value="3">Miércoles</option><option value="4">Jueves</option><option value="5">Viernes</option><option value="6">Sábado</option><option value="0">Domingo</option></select></div><div class="field"><label>Desde</label><input name="start" type="time" value="09:00" required></div><div class="field"><label>Hasta</label><input name="end" type="time" value="17:00" required></div><button class="button small">Agregar horario</button><div class="field full">${(professional.schedule || []).map((item, index) => `<span class="tag">${['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'][item.weekday]} ${escapeHtml(item.start)}–${escapeHtml(item.end)} <button type="button" data-admin-toggle="${index}">${item.enabled === false ? 'Habilitar' : 'Inhabilitar'}</button> <button type="button" data-admin-remove="${index}">×</button></span>`).join('') || 'Sin horarios todavía'}</div></form><form class="admin-block-form portal-form" data-block-professional="${escapeHtml(professional.id)}"><strong class="field full">Bloquear disponibilidad</strong><div class="field"><label>Fecha</label><input name="date" type="date" min="${dateToday()}" required></div><div class="field"><label><input name="allDay" type="checkbox"> Día completo</label></div><div class="field"><label>Desde</label><input name="start" type="time" value="09:00"></div><div class="field"><label>Hasta</label><input name="end" type="time" value="17:00"></div><button class="button secondary small">Crear bloqueo</button><div class="field full">${(professional.blocks || []).map(block => `<span class="tag">${escapeHtml(fmtDate(block.date))} ${block.allDay ? 'día completo' : `${escapeHtml(block.start)}–${escapeHtml(block.end)}`} <button type="button" data-remove-block="${escapeHtml(block.id)}">Quitar</button></span>`).join('')}</div></form>`);

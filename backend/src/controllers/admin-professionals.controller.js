@@ -67,6 +67,19 @@ class AdminProfessionalsController {
     res.json({ professional: result });
   }
 
+  async delete(req, res) {
+    await store.update(db => {
+      const professional = db.professionals.find(item => item.id === req.params.id);
+      if (!professional) { const error = new Error('Profesional no encontrado.'); error.status = 404; throw error; }
+      if (professional.active) { const error = new Error('Primero inactivá al profesional antes de borrarlo.'); error.status = 409; throw error; }
+      if (db.appointments.some(item => item.professionalId === professional.id)) { const error = new Error('No se puede borrar porque tiene turnos asociados. Conservá el historial y dejalo inactivo.'); error.status = 409; throw error; }
+      db.professionals = db.professionals.filter(item => item.id !== professional.id);
+      db.users = db.users.filter(item => item.id !== professional.userId);
+      audit(db, req.user, 'admin.professional.deleted', { professionalId: professional.id, name: professional.name });
+    });
+    res.status(204).end();
+  }
+
   async uploadPhoto(req, res) {
     const buffer = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
     const extension = imageExtension(buffer, req.get('content-type'));
@@ -141,6 +154,10 @@ Patch(':id')(AdminProfessionalsController.prototype, 'update', Object.getOwnProp
 Req()(AdminProfessionalsController.prototype, 'update', 0);
 Res()(AdminProfessionalsController.prototype, 'update', 1);
 UseGuards(new RolesGuard('ADMIN'))(AdminProfessionalsController.prototype, 'update', Object.getOwnPropertyDescriptor(AdminProfessionalsController.prototype, 'update'));
+Delete(':id')(AdminProfessionalsController.prototype, 'delete', Object.getOwnPropertyDescriptor(AdminProfessionalsController.prototype, 'delete'));
+Req()(AdminProfessionalsController.prototype, 'delete', 0);
+Res()(AdminProfessionalsController.prototype, 'delete', 1);
+UseGuards(new RolesGuard('ADMIN'))(AdminProfessionalsController.prototype, 'delete', Object.getOwnPropertyDescriptor(AdminProfessionalsController.prototype, 'delete'));
 Post(':id/photo')(AdminProfessionalsController.prototype, 'uploadPhoto', Object.getOwnPropertyDescriptor(AdminProfessionalsController.prototype, 'uploadPhoto'));
 Req()(AdminProfessionalsController.prototype, 'uploadPhoto', 0);
 Res()(AdminProfessionalsController.prototype, 'uploadPhoto', 1);

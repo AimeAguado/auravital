@@ -33,6 +33,10 @@ const team = [
     description: 'Atención de kinesiología y fisiatría, con especialización dermatofuncional y vascular.', image: '/profesionales/martina-durand.jpeg', mode: 'BLIPDOC',
     blipdocUrl: 'https://blipdoc.com/portal/dermatologalugodaniela/turnos/11298',
   },
+  {
+    key: 'antonella', name: 'Antonella', specialty: 'Profesional de Aura Vital',
+    description: 'Atención personalizada en Aura Vital.', image: '/profesionales/antonella.jpeg', mode: 'AURA_VITAL',
+  },
 ];
 
 const specialtyCards = [

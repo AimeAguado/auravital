@@ -17,6 +17,7 @@ const catalog = [
   { key: 'jeronimo-serrano', name: 'Jerónimo Serrano', specialty: 'Especialista universitario en cirugía plástica, estética y reparadora', description: 'Especialista universitario en cirugía plástica, estética y reparadora.', photo: '/profesionales/jeronimo-serrano.jpeg', mode: 'BLIPDOC', url: 'https://blipdoc.com/portal/dermatologalugodaniela/turnos/11212' },
   { key: 'diana-lafitte', name: 'Diana Lafitte', specialty: 'Medicina tradicional china', description: 'Acupuntura, reflexología, armonización energética, ventosas y auriculoterapia.', photo: '/profesionales/diana-lafitte.jpeg', mode: 'AURA_VITAL' },
   { key: 'martina-durand', name: 'Martina Durand', specialty: 'Kinesiología y Fisiatría · Especializada en dermatofuncional y vascular', description: 'Atención de kinesiología y fisiatría, con especialización dermatofuncional y vascular.', photo: '/profesionales/martina-durand.jpeg', mode: 'BLIPDOC', url: 'https://blipdoc.com/portal/dermatologalugodaniela/turnos/11298' },
+  { key: 'antonella', name: 'Antonella', specialty: 'Profesional de Aura Vital', description: 'Atención personalizada en Aura Vital.', photo: '/profesionales/antonella.jpeg', mode: 'AURA_VITAL' },
 ];
 const externalSteps = ['Especialidad', 'Profesional', 'Agenda externa', 'Tus datos', 'Confirmación'];
 const internalSteps = ['Especialidad', 'Profesional', 'Tratamiento', 'Fecha y hora', 'Tus datos', 'Confirmación'];

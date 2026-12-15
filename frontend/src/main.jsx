@@ -30,12 +30,12 @@ const team = [
   },
   {
     key: 'martina-durand', name: 'Martina Durand', specialty: 'Kinesiología y Fisiatría · Especializada en dermatofuncional y vascular',
-    description: 'Atención de kinesiología y fisiatría, con especialización dermatofuncional y vascular.', image: '/profesionales/martina-durand.jpeg', mode: 'BLIPDOC',
+    description: 'Atención de kinesiología y fisiatría, con especialización dermatofuncional y vascular.', image: '/profesionales/antonella.jpeg', mode: 'BLIPDOC',
     blipdocUrl: 'https://blipdoc.com/portal/dermatologalugodaniela/turnos/11298',
   },
   {
     key: 'antonella', name: 'Antonella', specialty: 'Profesional de Aura Vital',
-    description: 'Atención personalizada en Aura Vital.', image: '/profesionales/antonella.jpeg', mode: 'AURA_VITAL',
+    description: 'Atención personalizada en Aura Vital.', image: '/profesionales/martina-durand.jpeg', mode: 'AURA_VITAL',
   },
 ];
 
@@ -64,6 +64,31 @@ function matchProfessional(person, professionals) {
 
 function initials(name) {
   return normalizedName(name).split(' ').filter(Boolean).slice(0, 2).map(part => part[0].toUpperCase()).join('');
+}
+
+function ProfessionalImage({ src, fallbackSrc, name }) {
+  const [imageSrc, setImageSrc] = useState(src);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setImageSrc(src);
+    setFailed(false);
+  }, [src]);
+
+  if (failed) {
+    return <div className="professional-presentation professional-avatar-fallback" role="img" aria-label={`Foto de ${name} no disponible`}>{initials(name)}</div>;
+  }
+
+  return <img
+    className="professional-presentation"
+    src={imageSrc}
+    alt={`Presentación profesional de ${name}`}
+    loading="lazy"
+    onError={() => {
+      if (fallbackSrc && imageSrc !== fallbackSrc) setImageSrc(fallbackSrc);
+      else setFailed(true);
+    }}
+  />;
 }
 
 function useLiveProfessionals() {
@@ -129,7 +154,7 @@ function ProfessionalList() {
       const isBlipdoc = person.mode === 'BLIPDOC';
       return (
         <article className="professional-card" id={`profesional-${person.key}`} key={person.key}>
-          <img className="professional-presentation" src={mediaUrl(professional?.photo || person.image)} alt={`Presentación profesional de ${person.name}`} loading="lazy" />
+          <ProfessionalImage src={person.image} fallbackSrc={person.image} name={person.name} />
           <div className="professional-card-content">
             <span className={`professional-badge${isBlipdoc ? ' external' : ''}`}>{isBlipdoc ? 'Turnos online · BlipDoc' : 'Reserva en Aura Vital'}</span>
             <h3>{person.name}</h3>
@@ -157,7 +182,7 @@ function ProfessionalList() {
       return (
         <article className="professional-card" id={`profesional-${professional.id}`} key={professional.id}>
           {professional.photo
-            ? <img className="professional-presentation" src={mediaUrl(professional.photo)} alt={`Presentación profesional de ${professional.name}`} loading="lazy" />
+            ? <ProfessionalImage src={mediaUrl(professional.photo)} name={professional.name} />
             : <div className="professional-presentation professional-avatar-fallback" aria-hidden="true">{initials(professional.name)}</div>}
           <div className="professional-card-content">
             <span className={`professional-badge${isBlipdoc ? ' external' : ''}`}>{isBlipdoc ? 'Turnos online · BlipDoc' : 'Reserva en Aura Vital'}</span>

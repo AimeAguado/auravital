@@ -34,8 +34,9 @@ const team = [
     blipdocUrl: 'https://blipdoc.com/portal/dermatologalugodaniela/turnos/11298',
   },
   {
-    key: 'antonella', name: 'Antonella', specialty: 'Profesional de Aura Vital',
-    description: 'Atención personalizada en Aura Vital.', image: '/profesionales/martina-durand.jpeg', mode: 'AURA_VITAL',
+    key: 'antonella', name: 'Antonella Evangelista', specialty: 'Licenciada en Nutrición',
+    description: 'Nutrición funcional, metabólica y deportiva para niños y adultos. MP 6556.', image: '/profesionales/martina-durand.jpeg', mode: 'BLIPDOC',
+    blipdocUrl: 'https://blipdoc.com/portal/dermatologalugodaniela/turnos/11418',
   },
 ];
 
